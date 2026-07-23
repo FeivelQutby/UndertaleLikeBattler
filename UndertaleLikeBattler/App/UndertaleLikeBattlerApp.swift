@@ -11,7 +11,11 @@ import SwiftUI
 struct UndertaleLikeBattlerApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            BattleView()
         }
     }
+}
+
+#Preview{
+    BattleView()    
 }
