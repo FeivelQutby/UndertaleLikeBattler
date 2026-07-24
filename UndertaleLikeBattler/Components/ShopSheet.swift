@@ -9,6 +9,7 @@
 import SwiftUI
 
 struct ShopSheet: View {
+    @ObservedObject var gameState: GameState
     @Environment(\.dismiss) private var dismiss
     
     var body: some View {
@@ -21,12 +22,18 @@ struct ShopSheet: View {
                     .foregroundColor(.white)
                     .padding()
                 
-                Spacer()
+                Text("Resources: \(gameState.resources)")
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(.yellow)
                 
-                Text("(item list nanti di sini)")
-                    .foregroundColor(.gray)
-                
-                Spacer()
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(gameState.availableItems) { item in
+                            itemRow(item)
+                        }
+                    }
+                    .padding()
+                }
                 
                 Button("Close") {
                     dismiss()
@@ -36,8 +43,43 @@ struct ShopSheet: View {
             }
         }
     }
+    
+    func itemRow(_ item: Item) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(item.name)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white)
+                Text(item.description)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.gray)
+            }
+            
+            Spacer()
+            
+            if gameState.isOwned(item) {
+                Text("OWNED")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundColor(.green)
+            } else {
+                Button {
+                    _ = gameState.purchaseItem(item)
+                } label: {
+                    Text("\(item.cost)")
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(gameState.resources >= item.cost ? Color.yellow : Color.gray)
+                }
+                .disabled(gameState.resources < item.cost)
+            }
+        }
+        .padding()
+        .background(Color.white.opacity(0.1))
+    }
 }
 
 #Preview {
-    ShopSheet()
+    ShopSheet(gameState: GameState())
 }

@@ -9,22 +9,20 @@
 import SwiftUI
 
 struct HubView: View {
+    @StateObject var gameState = GameState()
     @State private var navigateToBattle = false
     @State private var battleID = UUID()
     @State private var showShop = false
     
-    // dummy data dulu, nanti diganti pakai GameState beneran
-    @State private var resources: Int = 0
-    @State private var progress: String = "Battle 1"
+    var progress: String = "Battle 1" // masih dummy dulu, belum urgent
     
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             
             VStack {
-                // top bar: Resources & Progress
                 HStack {
-                    Text("Resources: \(resources)")
+                    Text("Resources: \(gameState.resources)")
                         .font(.system(size: 14, weight: .bold, design: .monospaced))
                         .foregroundColor(.white)
                         .padding(10)
@@ -42,18 +40,13 @@ struct HubView: View {
                 
                 Spacer()
                 
-                // placeholder sprite (nanti diganti asset player)
                 Rectangle()
                     .fill(Color.gray)
                     .frame(width: 120, height: 160)
-                    .overlay(
-                        Text("Sprite")
-                            .foregroundColor(.black)
-                    )
+                    .overlay(Text("Sprite").foregroundColor(.black))
                 
                 Spacer()
                 
-                // bottom bar: Shop & Battle button
                 HStack {
                     Button {
                         showShop = true
@@ -82,12 +75,11 @@ struct HubView: View {
             }
         }
         .navigationDestination(isPresented: $navigateToBattle) {
-            BattleView()
+            BattleView(gameState: gameState) // kirim gameState yang sama ke Battle
                 .id(battleID)
         }
         .sheet(isPresented: $showShop) {
-            ShopSheet()
-        }
+            ShopSheet(gameState: gameState)        }
     }
 }
 
