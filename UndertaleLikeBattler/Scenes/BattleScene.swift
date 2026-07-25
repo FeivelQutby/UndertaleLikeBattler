@@ -61,6 +61,7 @@ class BattleScene: SKScene {
     }
     var facingDirection: FacingDirection = .down
     var meleeRange: CGFloat = 60
+    var maxHP: Int = 3 // BARU
     
     enum FacingDirection {
         case up, down, left, right
@@ -80,6 +81,8 @@ class BattleScene: SKScene {
         player.name = "player"
         player.position = CGPoint(x: size.width / 2, y: size.height / 2)
         addChild(player)
+        
+        hp = maxHP
         
 //        startDodgePhase()
         startNewEncounter()

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bucket
+   uuid = "08ED5433-5F53-488B-AA4A-D22680F15364"
+   type = "1"
+   version = "2.0">
+   <Breakpoints>
+      <BreakpointProxy
+         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
+         <BreakpointContent
+            uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3"
+            shouldBeEnabled = "Yes"
+            ignoreCount = "0"
+            continueAfterRunningActions = "No"
+            filePath = "UndertaleLikeBattler/Scenes/BattleScene.swift"
+            startingColumnNumber = "9223372036854775807"
+            endingColumnNumber = "9223372036854775807"
+            startingLineNumber = "64"
+            endingLineNumber = "64"
+            landmarkName = "BattleScene"
+            landmarkType = "3">
+            <Locations>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - e329503f1f8a8a30"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.maxHP.getter : Swift.Int"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - 2d5c6117192dfe24"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.maxHP.setter : Swift.Int"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - a30d7c85c60fed37"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.maxHP.modify : Swift.Int"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - 7476a47424d25cfd"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.init(size: __C.CGSize) -&gt; UndertaleLikeBattler.BattleScene"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - c26cdfb40fd7457a"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.init() -&gt; UndertaleLikeBattler.BattleScene"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+               <Location
+                  uuid = "5EEAED67-CEB9-47B3-BFEA-563CBC9BAEE3 - fd0f740b28d6b9e7"
+                  shouldBeEnabled = "Yes"
+                  ignoreCount = "0"
+                  continueAfterRunningActions = "No"
+                  symbolName = "UndertaleLikeBattler.BattleScene.init(coder: __C.NSCoder) -&gt; Swift.Optional&lt;UndertaleLikeBattler.BattleScene&gt;"
+                  moduleName = "UndertaleLikeBattler.debug.dylib"
+                  usesParentBreakpointCondition = "Yes"
+                  urlString = "file:///Users/feivelqutby/Documents/code/UndertaleLikeBattler/UndertaleLikeBattler/Scenes/BattleScene.swift"
+                  startingColumnNumber = "9223372036854775807"
+                  endingColumnNumber = "9223372036854775807"
+                  startingLineNumber = "64"
+                  endingLineNumber = "64">
+               </Location>
+            </Locations>
+         </BreakpointContent>
+      </BreakpointProxy>
+   </Breakpoints>
+</Bucket>

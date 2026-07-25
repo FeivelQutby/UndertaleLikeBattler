@@ -14,48 +14,58 @@ struct HubView: View {
     @State private var battleID = UUID()
     @State private var showShop = false
     
-    var progress: String = "Battle 1" // masih dummy dulu, belum urgent
-    
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Image("bg")
+                    .resizable()
+                    .ignoresSafeArea()
             
             VStack {
+                // top bar
                 HStack {
-                    Text("Resources: \(gameState.resources)")
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
-                        .foregroundColor(.white)
+                    Text("RESOURCES: \(gameState.resources)")
+                        .font(.custom("PixelifySans-SemiBold", size: 12))
+                        .foregroundColor(.yellow)
                         .padding(10)
-                        .background(Color.white.opacity(0.15))
+                        .background(Color.white.opacity(0.1))
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))
                     
                     Spacer()
                     
-                    Text(progress)
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    Text("BATTLE \(gameState.battleNumber)")
+                        .font(.custom("PixelifySans-SemiBold", size: 12))
                         .foregroundColor(.white)
                         .padding(10)
-                        .background(Color.white.opacity(0.15))
-                }
+                        .background(Color.white.opacity(0.1))
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))                }
                 .padding()
                 
                 Spacer()
                 
+                // placeholder sprite
                 Rectangle()
-                    .fill(Color.gray)
+                    .fill(Color.gray.opacity(0.3))
                     .frame(width: 120, height: 160)
-                    .overlay(Text("Sprite").foregroundColor(.black))
+                    .overlay(Rectangle().stroke(Color.white, lineWidth: 3))
+                    .overlay(
+                        Text("SPRITE")
+                            .font(.custom("PixelifySans-Regular", size: 12))
+                            .foregroundColor(.white)
+                    )
                 
                 Spacer()
                 
+                // bottom bar
                 HStack {
                     Button {
                         showShop = true
                     } label: {
                         Text("SHOP")
-                            .font(.system(size: 14, weight: .bold, design: .monospaced))
+                            .font(.custom("PixelifySans-SemiBold", size: 14))
                             .foregroundColor(.black)
                             .padding()
-                            .background(Circle().fill(Color.white))
+                            .background(Color.white)
+                            .overlay(Rectangle().stroke(Color.yellow, lineWidth: 3))
                     }
                     
                     Spacer()
@@ -65,21 +75,24 @@ struct HubView: View {
                         navigateToBattle = true
                     } label: {
                         Text("BATTLE")
-                            .font(.system(size: 14, weight: .bold, design: .monospaced))
+                            .font(.custom("PixelifySans-SemiBold", size: 14))
                             .foregroundColor(.black)
                             .padding()
-                            .background(Circle().fill(Color.white))
+                            .background(Color.yellow)
+                            .overlay(Rectangle().stroke(Color.white, lineWidth: 3))
                     }
                 }
                 .padding()
             }
         }
+        .navigationBarBackButtonHidden(true)
         .navigationDestination(isPresented: $navigateToBattle) {
-            BattleView(gameState: gameState) // kirim gameState yang sama ke Battle
+            BattleView(gameState: gameState)
                 .id(battleID)
         }
         .sheet(isPresented: $showShop) {
-            ShopSheet(gameState: gameState)        }
+            ShopSheet(gameState: gameState)
+        }
     }
 }
 

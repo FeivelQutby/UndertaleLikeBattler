@@ -32,7 +32,8 @@ class BattleViewModel: ObservableObject, BattleSceneDelegate {
     }
     
     func didWinEncounter() {
-        gameState?.addResources(10) 
+        gameState?.addResources(10)
+        gameState?.advanceBattle()
         shouldReturnToHub = true
     }
     
@@ -47,14 +48,20 @@ struct BattleView: View {
     @StateObject var viewModel = BattleViewModel()
     @State private var moveDirection: CGPoint = .zero
     @Environment(\.dismiss) private var dismiss
-        
     
-    let battleScene: BattleScene = {
+    let battleScene: BattleScene
+    
+    init(gameState: GameState) {
+        self.gameState = gameState
+        
         let scene = BattleScene()
         scene.size = CGSize(width: 400, height: 400)
         scene.scaleMode = .aspectFit
-        return scene
-    }()
+        scene.meleeRange = 60 + CGFloat(gameState.totalMeleeRangeBonus)
+        scene.maxHP = 3 + gameState.totalMaxHPBonus
+        scene.enemyMaxHP = gameState.enemyHPForCurrentBattle
+        self.battleScene = scene
+    }
     
     var body: some View {
         ZStack {
@@ -63,41 +70,41 @@ struct BattleView: View {
                 .onAppear {
                     battleScene.battleDelegate = viewModel
                     viewModel.gameState = gameState
-
                 }
-            
             VStack {
                 HStack {
                     Text("HP: \(viewModel.hp)")
-                        .font(.title2)
-                        .foregroundColor(.white)
+                        .font(.custom("PixelifySans-Bold", size: 18))
+                        .foregroundColor(.red)
                         .padding()
                     Spacer()
                     Text(viewModel.currentPhase == .dodge ? "DODGE" : "ATTACK")
-                        .font(.title2.bold())
+                        .font(.custom("PixelifySans-Bold", size: 18))
                         .foregroundColor(viewModel.currentPhase == .dodge ? .yellow : .cyan)
                         .padding()
                 }
+                
                 if viewModel.currentPhase == .attack {
-                        VStack(spacing: 4) {
-                            Text("ENEMY HP: \(viewModel.enemyHP)/\(viewModel.enemyMaxHP)")
-                                .font(.caption.bold())
-                                .foregroundColor(.white)
-                            
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Rectangle()
-                                        .fill(Color.gray.opacity(0.3))
-                                    Rectangle()
-                                        .fill(Color.purple)
-                                        .frame(width: geo.size.width * CGFloat(viewModel.enemyHP) / CGFloat(max(viewModel.enemyMaxHP, 1)))
-                                }
+                    VStack(spacing: 4) {
+                        Text("ENEMY HP: \(viewModel.enemyHP)/\(viewModel.enemyMaxHP)")
+                            .font(.custom("PixelifySans-SemiBold", size: 11))
+                            .foregroundColor(.white)
+                        
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(Color.gray.opacity(0.3))
+                                Rectangle()
+                                    .fill(Color.purple)
+                                    .frame(width: geo.size.width * CGFloat(viewModel.enemyHP) / CGFloat(max(viewModel.enemyMaxHP, 1)))
                             }
-                            .frame(height: 12)
-                            .frame(maxWidth: 200)
+                            .overlay(Rectangle().stroke(Color.white, lineWidth: 2))
                         }
-                        .padding(.top, 4)
+                        .frame(height: 12)
+                        .frame(maxWidth: 200)
                     }
+                    .padding(.top, 4)
+                }
+                
                 Spacer()
                 HStack {
                     VirtualJoystick(direction: $moveDirection)
@@ -105,13 +112,12 @@ struct BattleView: View {
                     
                     Spacer()
                     
-                    // attack button, cuma keliatan/aktif pas attack phase
                     if viewModel.currentPhase == .attack {
                         Button {
                             battleScene.shouldFireProjectile = true
                         } label: {
                             Text("ATTACK")
-                                .font(.headline)
+                                .font(.custom("PixelifySans-SemiBold", size: 12))
                                 .foregroundColor(.black)
                                 .padding()
                                 .background(Circle().fill(Color.cyan))
@@ -122,11 +128,14 @@ struct BattleView: View {
             }
             
             if viewModel.isGameOver {
-                Color.black.opacity(0.7).ignoresSafeArea()
+                Color.black.opacity(0.8).ignoresSafeArea()
                 Text("GAME OVER")
-                    .font(.largeTitle)
-                    .foregroundColor(.white)
+                    .font(.custom("PixelifySans-Bold", size: 28))
+                    .foregroundColor(.red)
             }
+            
+            
+            
         }
         .navigationBarBackButtonHidden(true)
         .onChange(of: moveDirection) { _, newValue in
@@ -149,5 +158,5 @@ struct BattleView: View {
 
 #Preview {
     BattleView(gameState: GameState())
-
+    
 }

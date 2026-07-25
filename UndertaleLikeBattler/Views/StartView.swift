@@ -5,39 +5,41 @@
 //  Created by Feivel Qutby on 23/07/26.
 //
 
-
 import SwiftUI
 
 struct StartView: View {
     @State private var navigateToHub = false
-    @State private var battleID = UUID() // tambahin ini
     
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
-                
-                VStack(spacing: 40) {
-                    Text("GAME TITLE")
-                        .font(.system(size: 24, weight: .bold, design: .monospaced))
+                Image("bg")
+                    .resizable()
+                    .ignoresSafeArea()
+                VStack(spacing: 50) {
+                    Text("UNDERTALE LIKE BATTLER")
+                        .font(.custom("PixelifySans-Bold", size: 32))
                         .foregroundColor(.white)
+                        .multilineTextAlignment(.center)
                     
                     Button {
-                        battleID = UUID() // generate ID baru tiap kali Start ditekan
                         navigateToHub = true
                     } label: {
                         Text("START")
-                            .font(.title2.bold())
+                            .font(.custom("PixelifySans-SemiBold", size: 18))
                             .foregroundColor(.black)
-                            .padding(.horizontal, 50)
+                            .padding(.horizontal, 40)
                             .padding(.vertical, 16)
-                            .background(Color.white)
+                            .background(Color.yellow)
+                            .overlay(
+                                Rectangle()
+                                    .stroke(Color.white, lineWidth: 3)
+                            )
                     }
                 }
             }
             .navigationDestination(isPresented: $navigateToHub) {
                 HubView()
-                    .id(battleID) // paksa identity baru tiap kali
             }
         }
     }

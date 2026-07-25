@@ -14,17 +14,18 @@ struct ShopSheet: View {
     
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color(red: 0.05, green: 0.05, blue: 0.05).ignoresSafeArea()
             
             VStack {
                 Text("SHOP / CRAFT")
-                    .font(.system(size: 20, weight: .bold, design: .monospaced))
+                    .font(.custom("PixelifySans-Bold", size: 20))
                     .foregroundColor(.white)
-                    .padding()
+                    .padding(.top)
                 
-                Text("Resources: \(gameState.resources)")
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                Text("RESOURCES: \(gameState.resources)")
+                    .font(.custom("PixelifySans-SemiBold", size: 14))
                     .foregroundColor(.yellow)
+                    .padding(.bottom)
                 
                 ScrollView {
                     VStack(spacing: 12) {
@@ -35,23 +36,30 @@ struct ShopSheet: View {
                     .padding()
                 }
                 
-                Button("Close") {
+                Button {
                     dismiss()
+                } label: {
+                    Text("CLOSE")
+                        .font(.custom("PixelifySans-SemiBold", size: 14))
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 10)
+                        .background(Color.white)
+                        .overlay(Rectangle().stroke(Color.yellow, lineWidth: 3))
                 }
-                .foregroundColor(.white)
-                .padding()
+                .padding(.bottom)
             }
         }
     }
     
     func itemRow(_ item: Item) -> some View {
         HStack {
-            VStack(alignment: .leading) {
-                Text(item.name)
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name.uppercased())
+                    .font(.custom("PixelifySans-SemiBold", size: 13))
                     .foregroundColor(.white)
                 Text(item.description)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.custom("PixelifySans-Regular", size: 10))
                     .foregroundColor(.gray)
             }
             
@@ -59,14 +67,14 @@ struct ShopSheet: View {
             
             if gameState.isOwned(item) {
                 Text("OWNED")
-                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .font(.custom("PixelifySans-SemiBold", size: 11))
                     .foregroundColor(.green)
             } else {
                 Button {
                     _ = gameState.purchaseItem(item)
                 } label: {
                     Text("\(item.cost)")
-                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .font(.custom("PixelifySans-SemiBold", size: 13))
                         .foregroundColor(.black)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -76,7 +84,8 @@ struct ShopSheet: View {
             }
         }
         .padding()
-        .background(Color.white.opacity(0.1))
+        .background(Color.white.opacity(0.08))
+        .overlay(Rectangle().stroke(Color.white.opacity(0.2), lineWidth: 2))
     }
 }
 
