@@ -8,38 +8,44 @@
 import SwiftUI
 
 struct StartView: View {
-    @State private var navigateToHub = false
+    @State private var showHub = false
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Image("bg")
-                    .resizable()
-                    .ignoresSafeArea()
-                VStack(spacing: 50) {
-                    Text("UNDERTALE LIKE BATTLER")
-                        .font(.custom("PixelifySans-Bold", size: 32))
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                    
-                    Button {
-                        navigateToHub = true
-                    } label: {
-                        Text("START")
-                            .font(.custom("PixelifySans-SemiBold", size: 18))
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 40)
-                            .padding(.vertical, 16)
-                            .background(Color.yellow)
-                            .overlay(
-                                Rectangle()
-                                    .stroke(Color.white, lineWidth: 3)
-                            )
-                    }
-                }
-            }
-            .navigationDestination(isPresented: $navigateToHub) {
+        ZStack {
+            if showHub {
                 HubView()
+                    .transition(.opacity)
+            } else {
+                startContent
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: showHub)
+    }
+    
+    var startContent: some View {
+        ZStack {
+            Image("bg")
+                .resizable()
+                .ignoresSafeArea()
+            
+            VStack(spacing: 50) {
+                Text("GAME TITLE")
+                    .font(.custom("PixelifySans-Bold", size: 32))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                
+                Button {
+                    showHub = true
+                } label: {
+                    Text("START")
+                        .font(.custom("PixelifySans-SemiBold", size: 18))
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 40)
+                        .padding(.vertical, 16)
+                        .background(Color.yellow)
+                        .overlay(Rectangle().stroke(Color.white, lineWidth: 3))
+                }
             }
         }
     }

@@ -45,14 +45,15 @@ class BattleViewModel: ObservableObject, BattleSceneDelegate {
 
 struct BattleView: View {
     @ObservedObject var gameState: GameState
+    @Binding var isPresented: Bool
     @StateObject var viewModel = BattleViewModel()
     @State private var moveDirection: CGPoint = .zero
-    @Environment(\.dismiss) private var dismiss
     
     let battleScene: BattleScene
     
-    init(gameState: GameState) {
+    init(gameState: GameState, isPresented: Binding<Bool>) {
         self.gameState = gameState
+        self._isPresented = isPresented
         
         let scene = BattleScene()
         scene.size = CGSize(width: 400, height: 400)
@@ -137,19 +138,18 @@ struct BattleView: View {
             
             
         }
-        .navigationBarBackButtonHidden(true)
         .onChange(of: moveDirection) { _, newValue in
-            battleScene.moveDirection = newValue
-        }
+                    battleScene.moveDirection = newValue
+                }
         .onChange(of: viewModel.shouldReturnToHub) { _, newValue in
             if newValue {
-                dismiss()
+                isPresented = false
             }
         }
         .onChange(of: viewModel.isGameOver) { _, newValue in
             if newValue {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    dismiss()
+                    isPresented = false
                 }
             }
         }
@@ -157,6 +157,5 @@ struct BattleView: View {
 }
 
 #Preview {
-    BattleView(gameState: GameState())
-    
+    BattleView(gameState: GameState(), isPresented: .constant(true))
 }

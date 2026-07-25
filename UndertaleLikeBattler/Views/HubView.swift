@@ -10,18 +10,34 @@ import SwiftUI
 
 struct HubView: View {
     @StateObject var gameState = GameState()
-    @State private var navigateToBattle = false
+    @State private var showBattle = false
     @State private var battleID = UUID()
     @State private var showShop = false
     
     var body: some View {
         ZStack {
+            if showBattle {
+                BattleView(gameState: gameState, isPresented: $showBattle)
+                    .id(battleID)
+                    .transition(.opacity)
+            } else {
+                hubContent
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: showBattle)
+        .sheet(isPresented: $showShop) {
+            ShopSheet(gameState: gameState)
+        }
+    }
+    
+    var hubContent: some View {
+        ZStack {
             Image("bg")
-                    .resizable()
-                    .ignoresSafeArea()
+                .resizable()
+                .ignoresSafeArea()
             
             VStack {
-                // top bar
                 HStack {
                     Text("RESOURCES: \(gameState.resources)")
                         .font(.custom("PixelifySans-SemiBold", size: 12))
@@ -37,12 +53,12 @@ struct HubView: View {
                         .foregroundColor(.white)
                         .padding(10)
                         .background(Color.white.opacity(0.1))
-                        .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))                }
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))
+                }
                 .padding()
                 
                 Spacer()
                 
-                // placeholder sprite
                 Rectangle()
                     .fill(Color.gray.opacity(0.3))
                     .frame(width: 120, height: 160)
@@ -55,7 +71,6 @@ struct HubView: View {
                 
                 Spacer()
                 
-                // bottom bar
                 HStack {
                     Button {
                         showShop = true
@@ -72,7 +87,7 @@ struct HubView: View {
                     
                     Button {
                         battleID = UUID()
-                        navigateToBattle = true
+                        showBattle = true
                     } label: {
                         Text("BATTLE")
                             .font(.custom("PixelifySans-SemiBold", size: 14))
@@ -85,19 +100,9 @@ struct HubView: View {
                 .padding()
             }
         }
-        .navigationBarBackButtonHidden(true)
-        .navigationDestination(isPresented: $navigateToBattle) {
-            BattleView(gameState: gameState)
-                .id(battleID)
-        }
-        .sheet(isPresented: $showShop) {
-            ShopSheet(gameState: gameState)
-        }
     }
 }
 
 #Preview {
-    NavigationStack {
-        HubView()
-    }
+    HubView()
 }
