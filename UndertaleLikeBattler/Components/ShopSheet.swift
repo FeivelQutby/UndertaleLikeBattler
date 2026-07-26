@@ -22,10 +22,20 @@ struct ShopSheet: View {
                     .foregroundColor(.white)
                     .padding(.top)
                 
-                Text("RESOURCES: \(gameState.resources)")
-                    .font(.custom("PixelifySans-SemiBold", size: 14))
-                    .foregroundColor(.yellow)
-                    .padding(.bottom)
+                // tampilin semua resource yang dimiliki
+                HStack(spacing: 12) {
+                    ForEach(ResourceType.allCases, id: \.self) { type in
+                        VStack(spacing: 2) {
+                            Text(type.rawValue.uppercased())
+                                .font(.custom("PixelifySans-Regular", size: 9))
+                                .foregroundColor(.gray)
+                            Text("\(gameState.resources[type, default: 0])")
+                                .font(.custom("PixelifySans-SemiBold", size: 13))
+                                .foregroundColor(.yellow)
+                        }
+                    }
+                }
+                .padding(.bottom)
                 
                 ScrollView {
                     VStack(spacing: 12) {
@@ -61,6 +71,17 @@ struct ShopSheet: View {
                 Text(item.description)
                     .font(.custom("PixelifySans-Regular", size: 10))
                     .foregroundColor(.gray)
+                
+                // tampilin cost per resource
+                HStack(spacing: 8) {
+                    ForEach(Array(item.cost.keys), id: \.self) { type in
+                        Text("\(item.cost[type] ?? 0) \(type.rawValue)")
+                            .font(.custom("PixelifySans-Regular", size: 10))
+                            .foregroundColor(
+                                gameState.resources[type, default: 0] >= (item.cost[type] ?? 0) ? .green : .red
+                            )
+                    }
+                }
             }
             
             Spacer()
@@ -73,14 +94,14 @@ struct ShopSheet: View {
                 Button {
                     _ = gameState.purchaseItem(item)
                 } label: {
-                    Text("\(item.cost)")
-                        .font(.custom("PixelifySans-SemiBold", size: 13))
+                    Text("CRAFT")
+                        .font(.custom("PixelifySans-SemiBold", size: 12))
                         .foregroundColor(.black)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(gameState.resources >= item.cost ? Color.yellow : Color.gray)
+                        .background(gameState.canAfford(item) ? Color.yellow : Color.gray)
                 }
-                .disabled(gameState.resources < item.cost)
+                .disabled(!gameState.canAfford(item))
             }
         }
         .padding()

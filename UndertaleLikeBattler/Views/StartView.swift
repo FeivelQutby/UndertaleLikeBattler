@@ -12,6 +12,7 @@ struct StartView: View {
     
     var body: some View {
         ZStack {
+            Color.black.ignoresSafeArea()
             if showHub {
                 HubView()
                     .transition(.opacity)
@@ -20,17 +21,17 @@ struct StartView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.4), value: showHub)
+        .animation(.easeInOut(duration: 0.6), value: showHub)
     }
     
     var startContent: some View {
         ZStack {
-            Image("bg")
+            Image("start")
                 .resizable()
                 .ignoresSafeArea()
             
             VStack(spacing: 50) {
-                Text("GAME TITLE")
+                Text("BOXBOUND")
                     .font(.custom("PixelifySans-Bold", size: 32))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)

@@ -16,6 +16,7 @@ struct HubView: View {
     
     var body: some View {
         ZStack {
+            Color.black.ignoresSafeArea()
             if showBattle {
                 BattleView(gameState: gameState, isPresented: $showBattle)
                     .id(battleID)
@@ -33,19 +34,27 @@ struct HubView: View {
     
     var hubContent: some View {
         ZStack {
-            Image("bg")
+            Image("hub")
                 .resizable()
                 .ignoresSafeArea()
             
             VStack {
                 HStack {
-                    Text("RESOURCES: \(gameState.resources)")
-                        .font(.custom("PixelifySans-SemiBold", size: 12))
-                        .foregroundColor(.yellow)
-                        .padding(10)
-                        .background(Color.white.opacity(0.1))
-                        .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))
-                    
+                    HStack(spacing: 8) {
+                        ForEach(ResourceType.allCases, id: \.self) { type in
+                            VStack(spacing: 2) {
+                                Text(type.rawValue.prefix(1)) // inisial doang, biar ringkas: B, I, E, C
+                                    .font(.custom("PixelifySans-Regular", size: 8))
+                                    .foregroundColor(.gray)
+                                Text("\(gameState.resources[type, default: 0])")
+                                    .font(.custom("PixelifySans-SemiBold", size: 12))
+                                    .foregroundColor(.yellow)
+                            }
+                        }
+                    }
+                    .padding(10)
+                    .background(Color.white.opacity(0.1))
+                    .overlay(Rectangle().stroke(Color.white.opacity(0.3), lineWidth: 2))
                     Spacer()
                     
                     Text("BATTLE \(gameState.battleNumber)")
@@ -68,6 +77,7 @@ struct HubView: View {
                             .font(.custom("PixelifySans-Regular", size: 12))
                             .foregroundColor(.white)
                     )
+                    .offset(x:-100, y: 50)
                 
                 Spacer()
                 

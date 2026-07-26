@@ -11,8 +11,9 @@ protocol BattleSceneDelegate: AnyObject {
     func didUpdateHP(_ hp: Int)
     func didGameOver()
     func didChangePhase(_ phase: BattlePhase)
-    func didWinEncounter()
+    func didWinEncounter(enemyDef: Enemy)
     func didUpdateEnemyHP(_ hp: Int, maxHP: Int)
+    func didUpdateEnemyName(_ name: String)
 }
 
 enum BattlePhase {
@@ -20,6 +21,18 @@ enum BattlePhase {
     case attack
 }
 
+enum DodgePattern: CaseIterable {
+    case fallingColumn      // projectile jatuh dari kanan (yang udah ada)
+    case verticalRain       // projectile jatuh dari atas ke bawah
+    case sweepWave          // beberapa projectile masuk barengan dari kanan, ada 1 celah aman
+    case diagonalCross      // projectile dari 2 sudut berlawanan
+    case radialBurst        // projectile muncul dari tengah, nyebar ke segala arah
+    case wallGap          // BARU
+    case telegraphedStrike // BARU
+    case shrinkingZone    // BARU
+    case curvedProjectile // BARU
+    case comboRainAndColumn // BARU — gabungan 2 pattern
+}
 
 
 class BattleScene: SKScene {
@@ -50,8 +63,7 @@ class BattleScene: SKScene {
         }
     }
     var phaseTimer: TimeInterval = 0
-    let dodgeDuration: TimeInterval = 5.0
-    let attackDuration: TimeInterval = 10.0
+    let attackDuration: TimeInterval = 6.0
     
     var enemyMaxHP: Int = 8
     var enemyHP: Int = 0 {
@@ -66,6 +78,14 @@ class BattleScene: SKScene {
     enum FacingDirection {
         case up, down, left, right
     }
+    
+    var isCheckingZone = false
+    var zoneShrinkStartTime: TimeInterval = 0
+    var zoneShrinkDuration: TimeInterval = 0
+    
+    var currentEnemyDef: Enemy?
+    var battleNumber: Int = 1
+    
     
     override func didMove(to view: SKView) {
         backgroundColor = .black
@@ -84,14 +104,18 @@ class BattleScene: SKScene {
         
         hp = maxHP
         
-//        startDodgePhase()
         startNewEncounter()
     }
     
     // MARK: - Phase Management
     
     func startNewEncounter() {
+        let (enemyDef, hpMultiplier) = EnemyRoster.enemyFor(battleNumber: battleNumber)
+        currentEnemyDef = enemyDef
+        enemyMaxHP = Int(Double(enemyDef.maxHP) * hpMultiplier)
         enemyHP = enemyMaxHP
+        
+        battleDelegate?.didUpdateEnemyName(enemyDef.name)
         startDodgePhase()
     }
     
@@ -100,9 +124,73 @@ class BattleScene: SKScene {
         phaseTimer = 0
         
         removeAction(forKey: "spawner")
-        let spawnAction = SKAction.run { [weak self] in self?.spawnProjectile() }
-        let wait = SKAction.wait(forDuration: 1.0)
-        run(SKAction.repeatForever(SKAction.sequence([spawnAction, wait])), withKey: "spawner")
+        
+        guard let enemyDef = currentEnemyDef else { return }
+        let pattern = enemyDef.allowedPatterns.randomElement()!
+        runPattern(pattern, intervalMultiplier: enemyDef.spawnIntervalMultiplier) {
+            [weak self] in
+            self?.startAttackPhase()
+        }
+    }
+    
+    func runPattern(_ pattern: DodgePattern, intervalMultiplier: Double, completion: @escaping () -> Void) {
+        switch pattern {
+        case .fallingColumn:
+            runRepeatedPattern(times: 6, interval: 0.8 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnFallingColumn()
+            }
+        case .verticalRain:
+            runRepeatedPattern(times: 10, interval: 0.5 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnVerticalRain()
+            }
+        case .sweepWave:
+            runRepeatedPattern(times: 4, interval: 1.5 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnSweepWave()
+            }
+        case .diagonalCross:
+            runRepeatedPattern(times: 5, interval: 1.0 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnDiagonalCross()
+            }
+        case .radialBurst:
+            runRepeatedPattern(times: 3, interval: 1.8 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnRadialBurst()
+            }
+        case .wallGap:
+            runRepeatedPattern(times: 4, interval: 2.0 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnWallGap()
+            }
+        case .telegraphedStrike:
+            runRepeatedPattern(times: 5, interval: 1.6 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnTelegraphedStrike()
+            }
+        case .shrinkingZone:
+            runShrinkingZone(completion: completion)
+        case .curvedProjectile:
+            runRepeatedPattern(times: 6, interval: 0.9 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnCurvedProjectile()
+            }
+        case .comboRainAndColumn:
+            runRepeatedPattern(times: 6, interval: 0.7 * intervalMultiplier, completion: completion) { [weak self] in
+                self?.spawnVerticalRain()
+                self?.spawnFallingColumn()
+            }
+        }
+    }
+    
+    // helper generik: jalanin spawnFn sebanyak `times`, jeda `interval` tiap kali, lalu completion
+    func runRepeatedPattern(times: Int, interval: TimeInterval, completion: @escaping () -> Void, spawnFn: @escaping () -> Void) {
+        var sequence: [SKAction] = []
+        
+        for _ in 0..<times {
+            sequence.append(SKAction.run(spawnFn))
+            sequence.append(SKAction.wait(forDuration: interval))
+        }
+        
+        // tunggu sisa projectile terakhir kelar jalan sebelum benar-benar pindah phase
+        sequence.append(SKAction.wait(forDuration: 1.0))
+        sequence.append(SKAction.run(completion))
+        
+        run(SKAction.sequence(sequence), withKey: "spawner")
     }
     
     func startAttackPhase() {
@@ -123,10 +211,212 @@ class BattleScene: SKScene {
         enemy?.removeFromParent()
         removeAllChildren(withName: "enemyProjectile")
         
-        if won {
-            battleDelegate?.didWinEncounter()
-        }
         startDodgePhase()
+    }
+    
+    // MARK: - Pattern implementations
+    
+    func spawnFallingColumn() {
+        let projectile = makeProjectile()
+        projectile.position = CGPoint(x: size.width - 20, y: CGFloat.random(in: 20...(size.height - 20)))
+        addChild(projectile)
+        
+        let moveLeft = SKAction.moveTo(x: -20, duration: 2.5)
+        projectile.run(SKAction.sequence([moveLeft, SKAction.removeFromParent()]))
+    }
+    
+    func spawnVerticalRain() {
+        let projectile = makeProjectile()
+        projectile.position = CGPoint(x: CGFloat.random(in: 20...(size.width - 20)), y: size.height + 20)
+        addChild(projectile)
+        
+        let moveDown = SKAction.moveTo(y: -20, duration: 1.8)
+        projectile.run(SKAction.sequence([moveDown, SKAction.removeFromParent()]))
+    }
+    
+    func spawnSweepWave() {
+        // beberapa projectile masuk bareng dari kanan, ada 1 celah random yang aman
+        let laneCount = 5
+        let laneHeight = size.height / CGFloat(laneCount)
+        let safeLane = Int.random(in: 0..<laneCount)
+        
+        for lane in 0..<laneCount {
+            if lane == safeLane { continue } // skip lane ini, jadi celah aman
+            
+            let projectile = makeProjectile()
+            let y = laneHeight * CGFloat(lane) + laneHeight / 2
+            projectile.position = CGPoint(x: size.width - 20, y: y)
+            addChild(projectile)
+            
+            let moveLeft = SKAction.moveTo(x: -20, duration: 2.0)
+            projectile.run(SKAction.sequence([moveLeft, SKAction.removeFromParent()]))
+        }
+    }
+    
+    func spawnDiagonalCross() {
+        // dari kiri-atas ke kanan-bawah
+        let p1 = makeProjectile()
+        p1.position = CGPoint(x: 0, y: size.height)
+        addChild(p1)
+        p1.run(SKAction.sequence([
+            SKAction.move(to: CGPoint(x: size.width, y: 0), duration: 2.2),
+            SKAction.removeFromParent()
+        ]))
+        
+        // dari kanan-atas ke kiri-bawah
+        let p2 = makeProjectile()
+        p2.position = CGPoint(x: size.width, y: size.height)
+        addChild(p2)
+        p2.run(SKAction.sequence([
+            SKAction.move(to: CGPoint(x: 0, y: 0), duration: 2.2),
+            SKAction.removeFromParent()
+        ]))
+    }
+    
+    func spawnRadialBurst() {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let count = 8
+        
+        for i in 0..<count {
+            let angle = (CGFloat.pi * 2 / CGFloat(count)) * CGFloat(i)
+            let projectile = makeProjectile()
+            projectile.position = center
+            addChild(projectile)
+            
+            let distance: CGFloat = 400
+            let target = CGPoint(
+                x: center.x + cos(angle) * distance,
+                y: center.y + sin(angle) * distance
+            )
+            
+            projectile.run(SKAction.sequence([
+                SKAction.move(to: target, duration: 1.5),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
+    
+    // Wall Gap (obstacle statis, ada celah aman)
+    func spawnWallGap() {
+        let gapCount = 3
+        let segmentHeight = size.height / CGFloat(gapCount)
+        let safeSegment = Int.random(in: 0..<gapCount)
+        
+        for i in 0..<gapCount {
+            if i == safeSegment { continue } // ini celahnya
+            
+            let wall = SKShapeNode(rectOf: CGSize(width: 20, height: segmentHeight - 10))
+            wall.fillColor = .orange
+            wall.name = "projectile"
+            wall.position = CGPoint(
+                x: size.width - 20,
+                y: segmentHeight * CGFloat(i) + segmentHeight / 2
+            )
+            addChild(wall)
+            
+            // muncul, diam sebentar (telegraph posisi), baru gerak ke kiri
+            wall.alpha = 0
+            let fadeIn = SKAction.fadeIn(withDuration: 0.3)
+            let holdStill = SKAction.wait(forDuration: 0.5)
+            let moveLeft = SKAction.moveTo(x: -20, duration: 1.8)
+            wall.run(SKAction.sequence([fadeIn, holdStill, moveLeft, SKAction.removeFromParent()]))
+        }
+    }
+    
+    // Telegraphed Strike (warning dulu, baru muncul projectile cepat)
+    func spawnTelegraphedStrike() {
+        let targetY = CGFloat.random(in: 20...(size.height - 20))
+        
+        // warning: garis tipis merah transparan sekilas di posisi yang akan diserang
+        let warning = SKShapeNode(rectOf: CGSize(width: size.width, height: 30))
+        warning.fillColor = .red
+        warning.alpha = 0.3
+        warning.position = CGPoint(x: size.width / 2, y: targetY)
+        addChild(warning)
+        
+        let warningDuration = 0.6
+        warning.run(SKAction.sequence([
+            SKAction.wait(forDuration: warningDuration),
+            SKAction.removeFromParent()
+        ]))
+        
+        // setelah delay warning, projectile cepat muncul di jalur yang sama
+        let spawnStrike = SKAction.run { [weak self] in
+            guard let self = self else { return }
+            let strike = SKShapeNode(circleOfRadius: 12)
+            strike.fillColor = .red
+            strike.name = "projectile"
+            strike.position = CGPoint(x: self.size.width - 20, y: targetY)
+            self.addChild(strike)
+            
+            let moveLeft = SKAction.moveTo(x: -20, duration: 0.6) // cepat, karena udah di-telegraph
+            strike.run(SKAction.sequence([moveLeft, SKAction.removeFromParent()]))
+        }
+        run(SKAction.sequence([SKAction.wait(forDuration: warningDuration), spawnStrike]))
+    }
+    
+    // Shrinking Zone (area aman menyempit ke tengah)
+    func runShrinkingZone(completion: @escaping () -> Void) {
+        let indicator = SKShapeNode(rectOf: size)
+        indicator.strokeColor = .orange
+        indicator.lineWidth = 4
+        indicator.fillColor = .clear
+        indicator.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        indicator.name = "zoneIndicator"
+        addChild(indicator)
+        
+        let shrinkDuration: TimeInterval = 3.0
+        let shrinkAction = SKAction.customAction(withDuration: shrinkDuration) { [weak self] node, elapsed in
+            guard let self = self else { return }
+            let progress = elapsed / CGFloat(shrinkDuration)
+            let newWidth = self.size.width * (1.0 - progress * 0.7) // menyempit sampai 30% ukuran asli
+            let newHeight = self.size.height * (1.0 - progress * 0.7)
+            (node as? SKShapeNode)?.path = CGPath(
+                rect: CGRect(x: -newWidth/2, y: -newHeight/2, width: newWidth, height: newHeight),
+                transform: nil
+            )
+        }
+        
+        indicator.run(shrinkAction)
+        
+        // cek posisi player relatif ke zone tiap frame selama shrink (pakai timer manual)
+        isCheckingZone = true
+        zoneShrinkStartTime = CACurrentMediaTime()
+        zoneShrinkDuration = shrinkDuration
+        
+        run(SKAction.sequence([
+            SKAction.wait(forDuration: shrinkDuration),
+            SKAction.run { [weak self] in
+                self?.isCheckingZone = false
+                indicator.removeFromParent()
+                completion()
+            }
+        ]))
+    }
+    
+    // Curved Projectile (gerakan sinusoidal)
+    func spawnCurvedProjectile() {
+        let projectile = makeProjectile()
+        let startY = CGFloat.random(in: 100...(size.height - 100))
+        projectile.position = CGPoint(x: size.width - 20, y: startY)
+        addChild(projectile)
+        
+        let duration: TimeInterval = 2.2
+        let amplitude: CGFloat = 60
+        let curveAction = SKAction.customAction(withDuration: duration) { node, elapsed in
+            let progress = elapsed / CGFloat(duration)
+            let x = self.size.width - 20 - (self.size.width) * progress
+            let y = startY + sin(progress * .pi * 4) * amplitude
+            node.position = CGPoint(x: x, y: y)
+        }
+        projectile.run(SKAction.sequence([curveAction, SKAction.removeFromParent()]))
+    }
+    
+    func makeProjectile() -> SKShapeNode {
+        let projectile = SKShapeNode(circleOfRadius: 10)
+        projectile.fillColor = .yellow
+        projectile.name = "projectile"
+        return projectile
     }
     
     // MARK: - Update loop
@@ -145,7 +435,7 @@ class BattleScene: SKScene {
             if abs(moveDirection.x) > abs(moveDirection.y) {
                 facingDirection = moveDirection.x > 0 ? .right : .left
             } else {
-                facingDirection = moveDirection.y > 0 ? .up : .down
+                facingDirection = moveDirection.y > 0 ? .down : .up
             }
         }
         
@@ -154,9 +444,6 @@ class BattleScene: SKScene {
         switch phase {
         case .dodge:
             checkPlayerHit()
-            if phaseTimer >= dodgeDuration {
-                startAttackPhase()
-            }
             
         case .attack:
             if shouldFireProjectile {
@@ -165,34 +452,41 @@ class BattleScene: SKScene {
             }
             
             if phaseTimer >= attackDuration {
-                endAttackPhase(won: false)
+                endAttackPhase(won: false) // waktu habis, musuh lolos, lanjut dodge phase lagi
             }
         }
     }
     
     // MARK: - Dodge phase logic
-    
-    func spawnProjectile() {
-        let projectile = SKShapeNode(circleOfRadius: 10)
-        projectile.fillColor = .yellow
-        projectile.name = "projectile"
-        projectile.position = CGPoint(
-            x: size.width - 20,
-            y: CGFloat.random(in: 20...(size.height - 20))
-        )
-        addChild(projectile)
-        
-        let moveLeft = SKAction.moveTo(x: -20, duration: 2.5)
-        let remove = SKAction.removeFromParent()
-        projectile.run(SKAction.sequence([moveLeft, remove]))
-    }
-    
     func checkPlayerHit() {
         enumerateChildNodes(withName: "projectile") { node, _ in
             let distance = node.position.distance(to: self.player.position)
             if distance < 25 {
                 node.removeFromParent()
                 self.playerHit()
+            }
+        }
+        
+        // cek apakah player keluar dari shrinking zone
+        if isCheckingZone {
+            let elapsed = CACurrentMediaTime() - zoneShrinkStartTime
+            let progress = min(elapsed / zoneShrinkDuration, 1.0)
+            let currentWidth = size.width * (1.0 - CGFloat(progress) * 0.7)
+            let currentHeight = size.height * (1.0 - CGFloat(progress) * 0.7)
+            
+            let centerX = size.width / 2
+            let centerY = size.height / 2
+            let halfW = currentWidth / 2
+            let halfH = currentHeight / 2
+            
+            let isOutside = player.position.x < centerX - halfW ||
+            player.position.x > centerX + halfW ||
+            player.position.y < centerY - halfH ||
+            player.position.y > centerY + halfH
+            
+            if isOutside {
+                playerHit()
+                isCheckingZone = false // biar nggak kena berkali-kali dalam 1 frame beruntun, cukup 1x per shrink cycle
             }
         }
     }
@@ -272,7 +566,11 @@ class BattleScene: SKScene {
         enemy.run(flash)
         
         if enemyHP <= 0 {
-            endAttackPhase(won: true)
+            if let enemyDef = currentEnemyDef {
+                battleDelegate?.didWinEncounter(enemyDef: enemyDef)
+            }
+            enemy?.removeFromParent() // bersihin visual musuh
+            isPaused = true // BARU — pause scene, karena battle udah selesai, tunggu user tap Continue
         }
     }
 }

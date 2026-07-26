@@ -10,58 +10,86 @@ import Foundation
 import Combine
 
 class GameState: ObservableObject {
-    @Published var resources: Int = 0
+    @Published var resources: [ResourceType: Int] = [
+        .bone: 0, .iron: 0, .essence: 0, .crystal: 0
+    ]
     @Published var ownedItemIDs: Set<UUID> = []
-    @Published var battleNumber: Int = 1 // BARU
+    @Published var battleNumber: Int = 1
     
     let availableItems: [Item] = [
-        Item(name: "Iron Sword", cost: 20, description: "+20 melee range", effect: .increaseMeleeRange(20)),
-        Item(name: "Vitality Charm", cost: 30, description: "+1 max HP", effect: .increaseMaxHP(1))
+        Item(
+            name: "Bone Dagger",
+            cost: [.bone: 5],
+            description: "+15 melee range",
+            effect: .increaseMeleeRange(15)
+        ),
+        Item(
+            name: "Iron Sword",
+            cost: [.iron: 6, .bone: 2],
+            description: "+25 melee range",
+            effect: .increaseMeleeRange(25)
+        ),
+        Item(
+            name: "Vitality Charm",
+            cost: [.essence: 3],
+            description: "+1 max HP",
+            effect: .increaseMaxHP(1)
+        ),
+        Item(
+            name: "Crystal Plate",
+            cost: [.crystal: 2, .iron: 4],
+            description: "+2 max HP",
+            effect: .increaseMaxHP(2)
+        )
     ]
     
-    func addResources(_ amount: Int) {
-        resources += amount
+    func addResources(_ drops: [ResourceType: Int]) {
+        for (type, amount) in drops {
+            resources[type, default: 0] += amount
+        }
     }
     
-    func purchaseItem(_ item: Item) -> Bool {
-        guard resources >= item.cost else { return false }
-        guard !ownedItemIDs.contains(item.id) else { return false }
-        
-        resources -= item.cost
-        ownedItemIDs.insert(item.id)
+    func advanceBattle() {
+        battleNumber += 1
+    }
+    
+    func canAfford(_ item: Item) -> Bool {
+        for (type, amount) in item.cost {
+            if resources[type, default: 0] < amount {
+                return false
+            }
+        }
         return true
     }
     
-    func advanceBattle() { // BARU
-            battleNumber += 1
+    func purchaseItem(_ item: Item) -> Bool {
+        guard canAfford(item) else { return false }
+        guard !ownedItemIDs.contains(item.id) else { return false }
+        
+        for (type, amount) in item.cost {
+            resources[type, default: 0] -= amount
         }
+        ownedItemIDs.insert(item.id)
+        return true
+    }
     
     func isOwned(_ item: Item) -> Bool {
         ownedItemIDs.contains(item.id)
     }
     
-    // BARU — hitung total bonus dari semua item yang dimiliki
     var totalMeleeRangeBonus: Int {
         ownedItems.reduce(0) { total, item in
-            if case .increaseMeleeRange(let value) = item.effect {
-                return total + value
-            }
+            if case .increaseMeleeRange(let value) = item.effect { return total + value }
             return total
         }
     }
     
     var totalMaxHPBonus: Int {
         ownedItems.reduce(0) { total, item in
-            if case .increaseMaxHP(let value) = item.effect {
-                return total + value
-            }
+            if case .increaseMaxHP(let value) = item.effect { return total + value }
             return total
         }
     }
-    
-    var enemyHPForCurrentBattle: Int {
-            return 8 + (battleNumber - 1) * 3 // battle 1 = 8, battle 2 = 11, battle 3 = 14, dst
-        }
     
     private var ownedItems: [Item] {
         availableItems.filter { ownedItemIDs.contains($0.id) }

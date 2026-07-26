@@ -11,7 +11,7 @@ import Foundation
 struct Item: Identifiable {
     let id = UUID()
     let name: String
-    let cost: Int
+    let cost: [ResourceType: Int] 
     let description: String
     let effect: ItemEffect
 }

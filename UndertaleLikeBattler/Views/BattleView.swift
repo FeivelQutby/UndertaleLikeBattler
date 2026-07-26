@@ -16,6 +16,9 @@ class BattleViewModel: ObservableObject, BattleSceneDelegate {
     @Published var shouldReturnToHub: Bool = false
     @Published var enemyHP: Int = 0
     @Published var enemyMaxHP: Int = 0
+    @Published var enemyName: String = ""
+    @Published var showResultScreen: Bool = false // BARU
+    @Published var lastDrops: [ResourceType: Int] = [:] // BARU
     
     var gameState: GameState?
     
@@ -31,15 +34,21 @@ class BattleViewModel: ObservableObject, BattleSceneDelegate {
         self.currentPhase = phase
     }
     
-    func didWinEncounter() {
-        gameState?.addResources(10)
+    func didWinEncounter(enemyDef: Enemy) {
+        let drops = EnemyRoster.rollDrops(from: enemyDef)
+        gameState?.addResources(drops)
         gameState?.advanceBattle()
-        shouldReturnToHub = true
+        lastDrops = drops
+        showResultScreen = true // munculin result screen dulu, BUKAN langsung shouldReturnToHub
     }
     
     func didUpdateEnemyHP(_ hp: Int, maxHP: Int) {
         self.enemyHP = hp
         self.enemyMaxHP = maxHP
+    }
+    
+    func didUpdateEnemyName(_ name: String) {
+        self.enemyName = name
     }
 }
 
@@ -56,11 +65,11 @@ struct BattleView: View {
         self._isPresented = isPresented
         
         let scene = BattleScene()
-        scene.size = CGSize(width: 400, height: 400)
+        scene.size = CGSize(width: 700, height: 700)
         scene.scaleMode = .aspectFit
         scene.meleeRange = 60 + CGFloat(gameState.totalMeleeRangeBonus)
         scene.maxHP = 3 + gameState.totalMaxHPBonus
-        scene.enemyMaxHP = gameState.enemyHPForCurrentBattle
+        scene.battleNumber = gameState.battleNumber
         self.battleScene = scene
     }
     
@@ -87,6 +96,10 @@ struct BattleView: View {
                 
                 if viewModel.currentPhase == .attack {
                     VStack(spacing: 4) {
+                        Text(viewModel.enemyName.uppercased()) // BARU
+                            .font(.custom("PixelifySans-Bold", size: 14))
+                            .foregroundColor(.white)
+                        
                         Text("ENEMY HP: \(viewModel.enemyHP)/\(viewModel.enemyMaxHP)")
                             .font(.custom("PixelifySans-SemiBold", size: 11))
                             .foregroundColor(.white)
@@ -135,12 +148,49 @@ struct BattleView: View {
                     .foregroundColor(.red)
             }
             
-            
+            if viewModel.showResultScreen {
+                Color.black.opacity(0.85).ignoresSafeArea()
+                
+                VStack(spacing: 20) {
+                    Text("VICTORY")
+                        .font(.custom("PixelifySans-Bold", size: 26))
+                        .foregroundColor(.yellow)
+                    
+                    VStack(spacing: 8) {
+                        Text("RESOURCES GAINED")
+                            .font(.custom("PixelifySans-SemiBold", size: 12))
+                            .foregroundColor(.white)
+                        
+                        if viewModel.lastDrops.isEmpty {
+                            Text("Nothing this time...")
+                                .font(.custom("PixelifySans-Regular", size: 11))
+                                .foregroundColor(.gray)
+                        } else {
+                            ForEach(Array(viewModel.lastDrops.keys), id: \.self) { type in
+                                Text("+\(viewModel.lastDrops[type] ?? 0) \(type.rawValue)")
+                                    .font(.custom("PixelifySans-Regular", size: 13))
+                                    .foregroundColor(.green)
+                            }
+                        }
+                    }
+                    Button {
+                        isPresented = false // langsung balik ke Hub
+                    } label: {
+                        Text("CONTINUE")
+                            .font(.custom("PixelifySans-SemiBold", size: 14))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 30)
+                            .padding(.vertical, 10)
+                            .background(Color.yellow)
+                            .overlay(Rectangle().stroke(Color.white, lineWidth: 3))
+                    }
+                }
+            }
             
         }
         .onChange(of: moveDirection) { _, newValue in
-                    battleScene.moveDirection = newValue
-                }
+            battleScene.moveDirection = newValue
+        }
         .onChange(of: viewModel.shouldReturnToHub) { _, newValue in
             if newValue {
                 isPresented = false
