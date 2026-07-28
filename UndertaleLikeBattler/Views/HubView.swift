@@ -7,6 +7,7 @@
 
 
 import SwiftUI
+import SpriteKit
 
 struct HubView: View {
     @StateObject var gameState = GameState()
@@ -68,17 +69,15 @@ struct HubView: View {
                 
                 Spacer()
                 
-                Rectangle()
-                    .fill(Color.gray.opacity(0.3))
-                    .frame(width: 120, height: 160)
-                    .overlay(Rectangle().stroke(Color.white, lineWidth: 3))
-                    .overlay(
-                        Text("SPRITE")
-                            .font(.custom("PixelifySans-Regular", size: 12))
-                            .foregroundColor(.white)
-                    )
-                    .offset(x:-100, y: 50)
-                
+                SpriteView(scene: {
+                    let scene = IdlePreviewScene()
+                    scene.size = CGSize(width: 120, height: 160)
+                    scene.scaleMode = .aspectFit
+                    scene.backgroundColor = .clear
+                    return scene
+                }(), options: [.allowsTransparency])
+                .frame(width: 120, height: 160)
+                .offset(x:-70, y: 50)
                 Spacer()
                 
                 HStack {

@@ -36,8 +36,10 @@ enum DodgePattern: CaseIterable {
 
 
 class BattleScene: SKScene {
-    var player: SKShapeNode!
-    var enemy: SKShapeNode!
+    var player: SKNode! // BARU — ini jadi container, bukan lagi SKSpriteNode
+    var playerSpriteNode: SKSpriteNode! // BARU — sprite visual yang sebenarnya, child dari player
+    var enemy: SKSpriteNode! // diubah dari SKShapeNode!
+    var enemyFrames: [SKTexture] = []
     
     var hp: Int = 3 {
         didSet {
@@ -86,6 +88,10 @@ class BattleScene: SKScene {
     var currentEnemyDef: Enemy?
     var battleNumber: Int = 1
     
+    var idleFrames: [SKTexture] = []
+    var walkFrames: [SKTexture] = []
+    var isWalking = false
+    
     
     override func didMove(to view: SKView) {
         backgroundColor = .black
@@ -96,14 +102,23 @@ class BattleScene: SKScene {
         border.position = CGPoint(x: size.width / 2, y: size.height / 2)
         addChild(border)
         
-        player = SKShapeNode(circleOfRadius: 15)
-        player.fillColor = .red
-        player.name = "player"
+        idleFrames = loadFrames(imageName: "PlayerIdle", frameCount: 4)
+        walkFrames = loadFrames(imageName: "PlayerRun", frameCount: 6)
+        
+        playerSpriteNode = SKSpriteNode(texture: idleFrames[0])
+        playerSpriteNode.size = CGSize(width: baseDisplaySize, height: baseDisplaySize)
+        playerSpriteNode.anchorPoint = CGPoint(x: 0.5, y: 0) // BARU — anchor di bawah, bukan tengah
+        playerSpriteNode.position = CGPoint(x: 0, y: -baseDisplaySize / 2) // BARU — offset biar "kaki" pas di titik player.position
+
+        player = SKNode()
         player.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        player.addChild(playerSpriteNode)
+        player.name = "player"
         addChild(player)
         
-        hp = maxHP
+        playIdleAnimation()
         
+        hp = maxHP
         startNewEncounter()
     }
     
@@ -198,10 +213,23 @@ class BattleScene: SKScene {
         phaseTimer = 0
         
         removeAction(forKey: "spawner")
-        removeAllChildren(withName: "projectile") // bersihin sisa projectile dodge phase
+        removeAllChildren(withName: "projectile")
         
-        enemy = SKShapeNode(circleOfRadius: 25)
-        enemy.fillColor = .purple
+        guard let enemyDef = currentEnemyDef else { return }
+        
+        if !enemyDef.spriteName.isEmpty {
+            enemyFrames = loadFrames(imageName: enemyDef.spriteName, frameCount: enemyDef.frameCount)
+            enemy = SKSpriteNode(texture: enemyFrames[0])
+            enemy.size = CGSize(width: 60, height: 60) // sesuaikan ukuran display, adjust sendiri nanti
+            
+            let idleAnim = SKAction.animate(with: enemyFrames, timePerFrame: 0.2, resize: false, restore: true)
+            enemy.run(SKAction.repeatForever(idleAnim), withKey: "enemyIdle")
+        } else {
+            // fallback shape polos kalau belum ada sprite (misal Guardian)
+            let shapeEnemy = SKSpriteNode(color: .purple, size: CGSize(width: 50, height: 50))
+            enemy = shapeEnemy
+        }
+        
         enemy.name = "enemy"
         enemy.position = CGPoint(x: size.width / 2, y: size.height / 2)
         addChild(enemy)
@@ -432,10 +460,26 @@ class BattleScene: SKScene {
         
         // update facing direction kalau ada input gerak yang signifikan
         if moveDirection != .zero {
+            if !isWalking {
+                    isWalking = true
+                    playWalkAnimation()
+                }
+            
             if abs(moveDirection.x) > abs(moveDirection.y) {
                 facingDirection = moveDirection.x > 0 ? .right : .left
             } else {
                 facingDirection = moveDirection.y > 0 ? .down : .up
+            }
+            
+            switch facingDirection {
+                case .right: player.xScale = 1
+                case .left: player.xScale = -1
+                case .up, .down: break
+            }
+        }else {
+            if isWalking {
+                isWalking = false
+                playIdleAnimation()
             }
         }
         
@@ -493,11 +537,9 @@ class BattleScene: SKScene {
     
     func playerHit() {
         hp -= 1
-        let flashWhite = SKAction.run { [weak self] in self?.player.fillColor = .white }
-        let flashRed = SKAction.run { [weak self] in self?.player.fillColor = .red }
-        let wait = SKAction.wait(forDuration: 0.1)
-        player.run(SKAction.sequence([flashWhite, wait, flashRed]))
-    }
+            let flashWhite = SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05)
+            let flashNormal = SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
+            player.run(SKAction.sequence([flashWhite, flashNormal]))    }
     
     // MARK: - Attack phase logic
     
@@ -559,9 +601,8 @@ class BattleScene: SKScene {
     func enemyHit() {
         enemyHP -= 1
         let flash = SKAction.sequence([
-            SKAction.run { [weak self] in self?.enemy.fillColor = .white },
-            SKAction.wait(forDuration: 0.1),
-            SKAction.run { [weak self] in self?.enemy.fillColor = .purple }
+            SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
         ])
         enemy.run(flash)
         
@@ -569,9 +610,45 @@ class BattleScene: SKScene {
             if let enemyDef = currentEnemyDef {
                 battleDelegate?.didWinEncounter(enemyDef: enemyDef)
             }
-            enemy?.removeFromParent() // bersihin visual musuh
-            isPaused = true // BARU — pause scene, karena battle udah selesai, tunggu user tap Continue
+            enemy?.removeFromParent()
+            isPaused = true
         }
+    }
+    
+    // MARK: Animation
+    func loadFrames(imageName: String, frameCount: Int) -> [SKTexture] {
+        let sheetTexture = SKTexture(imageNamed: imageName)
+        var frames: [SKTexture] = []
+        
+        let frameWidth: CGFloat = 1.0 / CGFloat(frameCount)
+        
+        for i in 0..<frameCount {
+            let rect = CGRect(x: CGFloat(i) * frameWidth, y: 0, width: frameWidth, height: 1.0)
+            let frameTexture = SKTexture(rect: rect, in: sheetTexture)
+            frameTexture.filteringMode = .nearest // PENTING buat pixel art — biar nggak blur
+            frames.append(frameTexture)
+        }
+        
+        return frames
+    }
+    
+    let baseDisplaySize: CGFloat = 48 // ukuran tampil buat Idle (kanvas asli 32x32)
+    let idleNativeSize: CGFloat = 32
+    let walkNativeSize: CGFloat = 64
+
+    func playIdleAnimation() {
+        playerSpriteNode.size = CGSize(width: baseDisplaySize, height: baseDisplaySize)
+        playerSpriteNode.removeAction(forKey: "moveAnim")
+        let anim = SKAction.animate(with: idleFrames, timePerFrame: 0.2, resize: false, restore: true)
+        playerSpriteNode.run(SKAction.repeatForever(anim), withKey: "moveAnim")
+    }
+
+    func playWalkAnimation() {
+        let scaleRatio = walkNativeSize / idleNativeSize // = 2.0
+        playerSpriteNode.size = CGSize(width: baseDisplaySize * scaleRatio, height: baseDisplaySize * scaleRatio)
+        playerSpriteNode.removeAction(forKey: "moveAnim")
+        let anim = SKAction.animate(with: walkFrames, timePerFrame: 0.12, resize: false, restore: true)
+        playerSpriteNode.run(SKAction.repeatForever(anim), withKey: "moveAnim")
     }
 }
 

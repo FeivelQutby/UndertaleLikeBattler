@@ -1,4 +1,4 @@
-    //
+//
 //  Enemy.swift
 //  UndertaleLikeBattler
 //
@@ -14,6 +14,8 @@ struct Enemy {
     let spawnIntervalMultiplier: Double // <1.0 = lebih cepat/susah, >1.0 = lebih lambat/gampang
     let color: String // buat nanti dipakai sprite/tint, sementara placeholder
     let dropTable: [DropEntry]
+    let spriteName: String // BARU — nama asset di Assets.xcassets
+    let frameCount: Int // BARU — jumlah frame di sprite sheet
 }
 
 struct EnemyRoster {
@@ -27,7 +29,9 @@ struct EnemyRoster {
             dropTable: [
                 DropEntry(resource: .bone, chance: 0.9, minAmount: 2, maxAmount: 4),
                 DropEntry(resource: .iron, chance: 0.2, minAmount: 1, maxAmount: 2)
-            ]
+            ],
+            spriteName: "SkeletonIdle", // sesuaikan nama asset yang lo import
+            frameCount: 4
         ),
         Enemy(
             name: "Orc",
@@ -39,7 +43,9 @@ struct EnemyRoster {
                 DropEntry(resource: .iron, chance: 0.7, minAmount: 2, maxAmount: 5),
                 DropEntry(resource: .bone, chance: 0.3, minAmount: 1, maxAmount: 2),
                 DropEntry(resource: .essence, chance: 0.15, minAmount: 1, maxAmount: 1)
-            ]
+            ],
+            spriteName: "OrcIdle",
+            frameCount: 4
         ),
         Enemy(
             name: "Dark Mage",
@@ -50,7 +56,9 @@ struct EnemyRoster {
             dropTable: [
                 DropEntry(resource: .essence, chance: 0.8, minAmount: 2, maxAmount: 4),
                 DropEntry(resource: .crystal, chance: 0.25, minAmount: 1, maxAmount: 1)
-            ]
+            ],
+            spriteName: "MageIdle",
+            frameCount: 4
         ),
         Enemy(
             name: "Guardian",
@@ -62,7 +70,9 @@ struct EnemyRoster {
                 DropEntry(resource: .crystal, chance: 0.6, minAmount: 2, maxAmount: 3),
                 DropEntry(resource: .iron, chance: 0.5, minAmount: 3, maxAmount: 5),
                 DropEntry(resource: .essence, chance: 0.3, minAmount: 1, maxAmount: 3)
-            ]
+            ],
+            spriteName: "", // belum ada asset, kosongin dulu
+            frameCount: 0
         )
     ]
     
@@ -73,7 +83,6 @@ struct EnemyRoster {
         return (enemies[index], hpMultiplier)
     }
     
-    // BARU — roll drop table, return hasil actual yang didapat
     static func rollDrops(from enemy: Enemy) -> [ResourceType: Int] {
         var results: [ResourceType: Int] = [:]
         

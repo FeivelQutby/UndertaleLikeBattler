@@ -65,7 +65,7 @@ struct BattleView: View {
         self._isPresented = isPresented
         
         let scene = BattleScene()
-        scene.size = CGSize(width: 700, height: 700)
+        scene.size = CGSize(width: 400, height: 400)
         scene.scaleMode = .aspectFit
         scene.meleeRange = 60 + CGFloat(gameState.totalMeleeRangeBonus)
         scene.maxHP = 3 + gameState.totalMaxHPBonus
