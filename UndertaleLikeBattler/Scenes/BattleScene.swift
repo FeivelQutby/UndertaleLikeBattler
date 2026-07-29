@@ -13,8 +13,7 @@ protocol BattleSceneDelegate: AnyObject {
     func didChangePhase(_ phase: BattlePhase)
     func didWinEncounter(enemyDef: Enemy)
     func didUpdateEnemyHP(_ hp: Int, maxHP: Int)
-    func didUpdateEnemyName(_ name: String)
-}
+    func didStartEncounter(name: String, spriteName: String, frameCount: Int) }
 
 enum BattlePhase {
     case dodge
@@ -92,6 +91,9 @@ class BattleScene: SKScene {
     var walkFrames: [SKTexture] = []
     var isWalking = false
     
+    var enemyMovementElapsed: TimeInterval = 0
+    var enemyBasePosition: CGPoint = .zero
+    
     
     override func didMove(to view: SKView) {
         backgroundColor = .black
@@ -109,7 +111,7 @@ class BattleScene: SKScene {
         playerSpriteNode.size = CGSize(width: baseDisplaySize, height: baseDisplaySize)
         playerSpriteNode.anchorPoint = CGPoint(x: 0.5, y: 0) // BARU — anchor di bawah, bukan tengah
         playerSpriteNode.position = CGPoint(x: 0, y: -baseDisplaySize / 2) // BARU — offset biar "kaki" pas di titik player.position
-
+        
         player = SKNode()
         player.position = CGPoint(x: size.width / 2, y: size.height / 2)
         player.addChild(playerSpriteNode)
@@ -130,7 +132,7 @@ class BattleScene: SKScene {
         enemyMaxHP = Int(Double(enemyDef.maxHP) * hpMultiplier)
         enemyHP = enemyMaxHP
         
-        battleDelegate?.didUpdateEnemyName(enemyDef.name)
+        battleDelegate?.didStartEncounter(name: enemyDef.name, spriteName: enemyDef.idleSpriteName, frameCount: enemyDef.idleFrameCount)
         startDodgePhase()
     }
     
@@ -211,28 +213,39 @@ class BattleScene: SKScene {
     func startAttackPhase() {
         phase = .attack
         phaseTimer = 0
+        enemyMovementElapsed = 0
         
         removeAction(forKey: "spawner")
         removeAllChildren(withName: "projectile")
         
         guard let enemyDef = currentEnemyDef else { return }
         
-        if !enemyDef.spriteName.isEmpty {
-            enemyFrames = loadFrames(imageName: enemyDef.spriteName, frameCount: enemyDef.frameCount)
-            enemy = SKSpriteNode(texture: enemyFrames[0])
-            enemy.size = CGSize(width: 60, height: 60) // sesuaikan ukuran display, adjust sendiri nanti
-            
-            let idleAnim = SKAction.animate(with: enemyFrames, timePerFrame: 0.2, resize: false, restore: true)
-            enemy.run(SKAction.repeatForever(idleAnim), withKey: "enemyIdle")
-        } else {
-            // fallback shape polos kalau belum ada sprite (misal Guardian)
-            let shapeEnemy = SKSpriteNode(color: .purple, size: CGSize(width: 50, height: 50))
-            enemy = shapeEnemy
-        }
+        enemyIdleFrames = loadFrames(imageName: enemyDef.idleSpriteName, frameCount: enemyDef.idleFrameCount)
+        enemyRunFrames = enemyDef.runSpriteName.isEmpty
+            ? enemyIdleFrames
+            : loadFrames(imageName: enemyDef.runSpriteName, frameCount: enemyDef.runFrameCount)
         
+        enemy = SKSpriteNode(texture: enemyIdleFrames[0])
         enemy.name = "enemy"
-        enemy.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        
+        // mulai dari pojok kanan-bawah (dekat area attack button), scaled lebih besar, lalu masuk ke tengah
+        let startPos = CGPoint(x: size.width - 20, y: 20)
+        let targetPos = CGPoint(x: size.width / 2, y: size.height / 2)
+        let bigSize: CGFloat = 90
+        let normalSize: CGFloat = 60
+        
+        enemy.position = startPos
+        enemy.size = CGSize(width: bigSize, height: bigSize)
         addChild(enemy)
+        
+        playEnemyIdleAnimation()
+        
+        let moveIn = SKAction.move(to: targetPos, duration: 0.5)
+        let scaleDown = SKAction.resize(toWidth: normalSize, height: normalSize, duration: 0.5)
+        moveIn.timingMode = .easeOut
+        
+        enemyBasePosition = targetPos
+        enemy.run(SKAction.group([moveIn, scaleDown]))
     }
     
     func endAttackPhase(won: Bool) {
@@ -461,9 +474,9 @@ class BattleScene: SKScene {
         // update facing direction kalau ada input gerak yang signifikan
         if moveDirection != .zero {
             if !isWalking {
-                    isWalking = true
-                    playWalkAnimation()
-                }
+                isWalking = true
+                playWalkAnimation()
+            }
             
             if abs(moveDirection.x) > abs(moveDirection.y) {
                 facingDirection = moveDirection.x > 0 ? .right : .left
@@ -472,9 +485,9 @@ class BattleScene: SKScene {
             }
             
             switch facingDirection {
-                case .right: player.xScale = 1
-                case .left: player.xScale = -1
-                case .up, .down: break
+            case .right: player.xScale = 1
+            case .left: player.xScale = -1
+            case .up, .down: break
             }
         }else {
             if isWalking {
@@ -490,13 +503,15 @@ class BattleScene: SKScene {
             checkPlayerHit()
             
         case .attack:
+            updateEnemyMovement(deltaTime: 1.0/60.0) // BARU
+            
             if shouldFireProjectile {
                 performMeleeAttack()
                 shouldFireProjectile = false
             }
             
             if phaseTimer >= attackDuration {
-                endAttackPhase(won: false) // waktu habis, musuh lolos, lanjut dodge phase lagi
+                endAttackPhase(won: false)
             }
         }
     }
@@ -537,9 +552,9 @@ class BattleScene: SKScene {
     
     func playerHit() {
         hp -= 1
-            let flashWhite = SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05)
-            let flashNormal = SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
-            player.run(SKAction.sequence([flashWhite, flashNormal]))    }
+        let flashWhite = SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05)
+        let flashNormal = SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
+        player.run(SKAction.sequence([flashWhite, flashNormal]))    }
     
     // MARK: - Attack phase logic
     
@@ -600,11 +615,11 @@ class BattleScene: SKScene {
     
     func enemyHit() {
         enemyHP -= 1
-        let flash = SKAction.sequence([
-            SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05),
-            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
-        ])
-        enemy.run(flash)
+            let flash = SKAction.sequence([
+                SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05),
+                SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
+            ])
+            enemy.run(flash)
         
         if enemyHP <= 0 {
             if let enemyDef = currentEnemyDef {
@@ -615,7 +630,60 @@ class BattleScene: SKScene {
         }
     }
     
+    func updateEnemyMovement(deltaTime: TimeInterval) {
+        guard let enemyDef = currentEnemyDef, let enemy = enemy else { return }
+        enemyMovementElapsed += deltaTime
+        
+        let shouldMove = enemyDef.movementPattern != .stationary
+        if shouldMove != isEnemyMoving {
+            isEnemyMoving = shouldMove
+            if isEnemyMoving {
+                playEnemyRunAnimation()
+            } else {
+                playEnemyIdleAnimation()
+            }
+        }
+        
+        let margin: CGFloat = 40
+        
+        switch enemyDef.movementPattern {
+        case .stationary:
+            break
+        case .circling:
+            let radius: CGFloat = 60
+            let speed: CGFloat = 1.5
+            let angle = CGFloat(enemyMovementElapsed) * speed
+            enemy.position = CGPoint(x: enemyBasePosition.x + cos(angle) * radius, y: enemyBasePosition.y + sin(angle) * radius)
+        case .pingPong:
+            let amplitude: CGFloat = 80
+            let speed: CGFloat = 1.2
+            let offset = sin(CGFloat(enemyMovementElapsed) * speed) * amplitude
+            enemy.position = CGPoint(x: enemyBasePosition.x + offset, y: enemyBasePosition.y)
+        case .fleeFromPlayer:
+            let fleeSpeed: CGFloat = 80
+            let dx = enemy.position.x - player.position.x
+            let dy = enemy.position.y - player.position.y
+            let distance = sqrt(dx*dx + dy*dy)
+            if distance < 120 && distance > 0 {
+                let dirX = dx / distance
+                let dirY = dy / distance
+                var newX = enemy.position.x + dirX * fleeSpeed * CGFloat(deltaTime)
+                var newY = enemy.position.y + dirY * fleeSpeed * CGFloat(deltaTime)
+                newX = max(margin, min(size.width - margin, newX))
+                newY = max(margin, min(size.height - margin, newY))
+                enemy.position = CGPoint(x: newX, y: newY)
+            }
+        case .randomTeleport:
+            if Int(enemyMovementElapsed * 10) % 15 == 0 && enemyMovementElapsed > 0.1 {
+                let newX = CGFloat.random(in: margin...(size.width - margin))
+                let newY = CGFloat.random(in: margin...(size.height - margin))
+                enemy.run(SKAction.move(to: CGPoint(x: newX, y: newY), duration: 0.3))
+            }
+        }
+    }
+    
     // MARK: Animation
+    
     func loadFrames(imageName: String, frameCount: Int) -> [SKTexture] {
         let sheetTexture = SKTexture(imageNamed: imageName)
         var frames: [SKTexture] = []
@@ -635,20 +703,36 @@ class BattleScene: SKScene {
     let baseDisplaySize: CGFloat = 48 // ukuran tampil buat Idle (kanvas asli 32x32)
     let idleNativeSize: CGFloat = 32
     let walkNativeSize: CGFloat = 64
-
+    
     func playIdleAnimation() {
         playerSpriteNode.size = CGSize(width: baseDisplaySize, height: baseDisplaySize)
         playerSpriteNode.removeAction(forKey: "moveAnim")
         let anim = SKAction.animate(with: idleFrames, timePerFrame: 0.2, resize: false, restore: true)
         playerSpriteNode.run(SKAction.repeatForever(anim), withKey: "moveAnim")
     }
-
+    
     func playWalkAnimation() {
         let scaleRatio = walkNativeSize / idleNativeSize // = 2.0
         playerSpriteNode.size = CGSize(width: baseDisplaySize * scaleRatio, height: baseDisplaySize * scaleRatio)
         playerSpriteNode.removeAction(forKey: "moveAnim")
         let anim = SKAction.animate(with: walkFrames, timePerFrame: 0.12, resize: false, restore: true)
         playerSpriteNode.run(SKAction.repeatForever(anim), withKey: "moveAnim")
+    }
+    
+    var enemyIdleFrames: [SKTexture] = []
+    var enemyRunFrames: [SKTexture] = []
+    var isEnemyMoving = false
+    
+    func playEnemyIdleAnimation() {
+        enemy.removeAction(forKey: "enemyAnim")
+        let anim = SKAction.animate(with: enemyIdleFrames, timePerFrame: 0.2, resize: false, restore: true)
+        enemy.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
+    }
+
+    func playEnemyRunAnimation() {
+        enemy.removeAction(forKey: "enemyAnim")
+        let anim = SKAction.animate(with: enemyRunFrames, timePerFrame: 0.12, resize: false, restore: true)
+        enemy.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
     }
 }
 

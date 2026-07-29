@@ -7,15 +7,26 @@
 
 import Foundation
 
+enum EnemyMovementPattern: CaseIterable {
+    case stationary      // diem aja (behavior lama)
+    case circling         // muter mengelilingi titik tengah
+    case pingPong          // bolak-balik kiri-kanan
+    case fleeFromPlayer   // menjauh dari posisi player
+    case randomTeleport   // pindah posisi acak tiap beberapa detik
+}
+
 struct Enemy {
     let name: String
     let maxHP: Int
     let allowedPatterns: [DodgePattern]
-    let spawnIntervalMultiplier: Double // <1.0 = lebih cepat/susah, >1.0 = lebih lambat/gampang
-    let color: String // buat nanti dipakai sprite/tint, sementara placeholder
+    let spawnIntervalMultiplier: Double
+    let color: String
     let dropTable: [DropEntry]
-    let spriteName: String // BARU — nama asset di Assets.xcassets
-    let frameCount: Int // BARU — jumlah frame di sprite sheet
+    let idleSpriteName: String
+    let idleFrameCount: Int
+    let runSpriteName: String // BARU — kosongin "" kalau belum ada asset run
+    let runFrameCount: Int
+    let movementPattern: EnemyMovementPattern
 }
 
 struct EnemyRoster {
@@ -30,8 +41,11 @@ struct EnemyRoster {
                 DropEntry(resource: .bone, chance: 0.9, minAmount: 2, maxAmount: 4),
                 DropEntry(resource: .iron, chance: 0.2, minAmount: 1, maxAmount: 2)
             ],
-            spriteName: "SkeletonIdle", // sesuaikan nama asset yang lo import
-            frameCount: 4
+            idleSpriteName: "SkeletonIdle",
+            idleFrameCount: 4,
+            runSpriteName: "SkeletonRun",
+            runFrameCount: 6,
+            movementPattern: .pingPong
         ),
         Enemy(
             name: "Orc",
@@ -44,8 +58,12 @@ struct EnemyRoster {
                 DropEntry(resource: .bone, chance: 0.3, minAmount: 1, maxAmount: 2),
                 DropEntry(resource: .essence, chance: 0.15, minAmount: 1, maxAmount: 1)
             ],
-            spriteName: "OrcIdle",
-            frameCount: 4
+            idleSpriteName: "OrcIdle",
+            idleFrameCount: 4,
+            runSpriteName: "OrcRun",
+            runFrameCount: 6,
+            movementPattern: .circling
+
         ),
         Enemy(
             name: "Dark Mage",
@@ -57,8 +75,11 @@ struct EnemyRoster {
                 DropEntry(resource: .essence, chance: 0.8, minAmount: 2, maxAmount: 4),
                 DropEntry(resource: .crystal, chance: 0.25, minAmount: 1, maxAmount: 1)
             ],
-            spriteName: "MageIdle",
-            frameCount: 4
+            idleSpriteName: "MageIdle",
+            idleFrameCount: 4,
+            runSpriteName: "MageRun",
+            runFrameCount: 6,
+            movementPattern: .fleeFromPlayer
         ),
         Enemy(
             name: "Guardian",
@@ -71,8 +92,11 @@ struct EnemyRoster {
                 DropEntry(resource: .iron, chance: 0.5, minAmount: 3, maxAmount: 5),
                 DropEntry(resource: .essence, chance: 0.3, minAmount: 1, maxAmount: 3)
             ],
-            spriteName: "", // belum ada asset, kosongin dulu
-            frameCount: 0
+            idleSpriteName: "PlayerIdle",
+            idleFrameCount: 4,
+            runSpriteName: "PlayerRun",
+            runFrameCount: 6,
+            movementPattern: .randomTeleport
         )
     ]
     
