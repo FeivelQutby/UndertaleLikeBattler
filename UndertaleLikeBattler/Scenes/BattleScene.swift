@@ -13,7 +13,9 @@ protocol BattleSceneDelegate: AnyObject {
     func didChangePhase(_ phase: BattlePhase)
     func didWinEncounter(enemyDef: Enemy)
     func didUpdateEnemyHP(_ hp: Int, maxHP: Int)
-    func didStartEncounter(name: String, spriteName: String, frameCount: Int) }
+    func didStartEncounter(name: String, spriteName: String, frameCount: Int)
+    func didUpdateAttackCooldown(_ isOnCooldown: Bool)
+}
 
 enum BattlePhase {
     case dodge
@@ -35,10 +37,24 @@ enum DodgePattern: CaseIterable {
 
 
 class BattleScene: SKScene {
-    var player: SKNode! // BARU — ini jadi container, bukan lagi SKSpriteNode
-    var playerSpriteNode: SKSpriteNode! // BARU — sprite visual yang sebenarnya, child dari player
-    var enemy: SKSpriteNode! // diubah dari SKShapeNode!
-    var enemyFrames: [SKTexture] = []
+    var player: SKNode!
+    var playerSpriteNode: SKSpriteNode!
+    var enemy: SKNode! // diubah dari SKSpriteNode! jadi SKNode! (container)
+    var enemySpriteNode: SKSpriteNode! // BARU — sprite visual, child dari enemy
+    var enemyIdleFrames: [SKTexture] = []
+    var enemyRunFrames: [SKTexture] = []
+    var enemyFacingRight = true
+    var lastEnemyPosition: CGPoint = .zero
+    var isEnemyEntranceComplete = false
+    var isEnemyMoving = false
+    
+    let baseDisplaySize: CGFloat = 48 // ukuran tampil buat Idle (kanvas asli 32x32)
+    let idleNativeSize: CGFloat = 32
+    let walkNativeSize: CGFloat = 64
+    
+    var isAttackOnCooldown = false
+    let attackCooldownDuration: TimeInterval = 0.6 // jeda setelah swing sebelum bisa swing lagi
+    let attackWindupDuration: TimeInterval = 0.15 // delay sebelum swing "kena", biar ada bobot
     
     var hp: Int = 3 {
         didSet {
@@ -76,6 +92,9 @@ class BattleScene: SKScene {
     var meleeRange: CGFloat = 60
     var maxHP: Int = 3 // BARU
     
+    var hasSwordEquipped: Bool = false // BARU — property class-level yang benar
+    var weaponSprite: SKSpriteNode?
+    
     enum FacingDirection {
         case up, down, left, right
     }
@@ -93,6 +112,14 @@ class BattleScene: SKScene {
     
     var enemyMovementElapsed: TimeInterval = 0
     var enemyBasePosition: CGPoint = .zero
+    
+    var playerHitboxRadius: CGFloat {
+        return (playerSpriteNode.size.width / 2) * 0.6 // 60% dari setengah lebar sprite — sedikit lebih kecil dari visual
+    }
+
+    var enemyHitboxRadius: CGFloat {
+        return (enemySpriteNode.size.width / 2) * 0.6
+    }
     
     
     override func didMove(to view: SKView) {
@@ -117,7 +144,7 @@ class BattleScene: SKScene {
         player.addChild(playerSpriteNode)
         player.name = "player"
         addChild(player)
-        
+        setupWeaponSprite()
         playIdleAnimation()
         
         hp = maxHP
@@ -214,6 +241,7 @@ class BattleScene: SKScene {
         phase = .attack
         phaseTimer = 0
         enemyMovementElapsed = 0
+        isEnemyMoving = false
         
         removeAction(forKey: "spawner")
         removeAllChildren(withName: "projectile")
@@ -225,27 +253,58 @@ class BattleScene: SKScene {
             ? enemyIdleFrames
             : loadFrames(imageName: enemyDef.runSpriteName, frameCount: enemyDef.runFrameCount)
         
-        enemy = SKSpriteNode(texture: enemyIdleFrames[0])
-        enemy.name = "enemy"
-        
-        // mulai dari pojok kanan-bawah (dekat area attack button), scaled lebih besar, lalu masuk ke tengah
-        let startPos = CGPoint(x: size.width - 20, y: 20)
-        let targetPos = CGPoint(x: size.width / 2, y: size.height / 2)
         let bigSize: CGFloat = 90
         let normalSize: CGFloat = 60
         
+        enemySpriteNode = SKSpriteNode(texture: enemyIdleFrames[0])
+        enemySpriteNode.size = CGSize(width: bigSize, height: bigSize)
+        enemySpriteNode.anchorPoint = CGPoint(x: 0.5, y: 0) // anchor bawah, sama kayak player
+        enemySpriteNode.position = CGPoint(x: 0, y: 0) // akan di-adjust tiap resize
+        
+        enemy = SKNode()
+        enemy.name = "enemy"
+        let startPos = CGPoint(x: size.width - 20, y: 20)
         enemy.position = startPos
-        enemy.size = CGSize(width: bigSize, height: bigSize)
+        enemy.addChild(enemySpriteNode)
         addChild(enemy)
         
-        playEnemyIdleAnimation()
+        lastEnemyPosition = startPos
+        playEnemyIdleAnimation(baseSize: bigSize)
         
-        let moveIn = SKAction.move(to: targetPos, duration: 0.5)
-        let scaleDown = SKAction.resize(toWidth: normalSize, height: normalSize, duration: 0.5)
-        moveIn.timingMode = .easeOut
-        
+        let targetPos = CGPoint(x: size.width / 2, y: size.height / 2)
         enemyBasePosition = targetPos
-        enemy.run(SKAction.group([moveIn, scaleDown]))
+        
+        // entrance: retro-style — bukan smooth easing, tapi beberapa "step" cepat (kesan pixel-hop)
+        let stepCount = 4
+        var steps: [SKAction] = []
+        for i in 1...stepCount {
+            let t = CGFloat(i) / CGFloat(stepCount)
+            let stepPos = CGPoint(
+                x: startPos.x + (targetPos.x - startPos.x) * t,
+                y: startPos.y + (targetPos.y - startPos.y) * t
+            )
+            steps.append(SKAction.move(to: stepPos, duration: 0.08))
+        }
+        let moveIn = SKAction.sequence(steps)
+        
+        let scaleStep = SKAction.run { [weak self] in
+            self?.resizeEnemySprite(to: normalSize)
+        }
+        
+        let entranceSequence = SKAction.sequence([
+            moveIn,
+            scaleStep,
+            SKAction.wait(forDuration: 0.3) // delay tambahan biar transisi kerasa "settle" dulu sebelum mulai gerak pattern
+        ])
+        
+        isEnemyEntranceComplete = false
+        enemy.run(entranceSequence) { [weak self] in
+            self?.isEnemyEntranceComplete = true
+        }
+    }
+
+    func resizeEnemySprite(to newSize: CGFloat) {
+        enemySpriteNode.size = CGSize(width: newSize, height: newSize)
     }
     
     func endAttackPhase(won: Bool) {
@@ -466,7 +525,7 @@ class BattleScene: SKScene {
         // movement selalu aktif di kedua phase
         let dx = moveDirection.x * moveSpeed * (1.0/60.0)
         let dy = -moveDirection.y * moveSpeed * (1.0/60.0)
-        let radius: CGFloat = 15
+        let radius: CGFloat = playerHitboxRadius
         let newX = max(radius, min(size.width - radius, player.position.x + dx))
         let newY = max(radius, min(size.height - radius, player.position.y + dy))
         player.position = CGPoint(x: newX, y: newY)
@@ -519,12 +578,12 @@ class BattleScene: SKScene {
     // MARK: - Dodge phase logic
     func checkPlayerHit() {
         enumerateChildNodes(withName: "projectile") { node, _ in
-            let distance = node.position.distance(to: self.player.position)
-            if distance < 25 {
-                node.removeFromParent()
-                self.playerHit()
+                let distance = node.position.distance(to: self.player.position)
+                if distance < self.playerHitboxRadius + 10 { // +10 asumsi radius kecil projectile, sesuaikan
+                    node.removeFromParent()
+                    self.playerHit()
+                }
             }
-        }
         
         // cek apakah player keluar dari shrinking zone
         if isCheckingZone {
@@ -559,27 +618,52 @@ class BattleScene: SKScene {
     // MARK: - Attack phase logic
     
     func performMeleeAttack() {
-        guard let enemy = enemy else { return }
+        guard !isAttackOnCooldown else { return }
+        guard enemy != nil else { return }
         
-        // hitung posisi target relatif ke player, berdasarkan facing direction
-        let dx = enemy.position.x - player.position.x
-        let dy = enemy.position.y - player.position.y
+        isAttackOnCooldown = true
+        battleDelegate?.didUpdateAttackCooldown(true)
         
-        var isInRange = false
+        showSwingFeedback()
         
-        switch facingDirection {
-        case .right:
-            isInRange = dx > 0 && dx < meleeRange && abs(dy) < meleeRange / 2
-        case .left:
-            isInRange = dx < 0 && abs(dx) < meleeRange && abs(dy) < meleeRange / 2
-        case .up:
-            isInRange = dy > 0 && dy < meleeRange && abs(dx) < meleeRange / 2
-        case .down:
-            isInRange = dy < 0 && abs(dy) < meleeRange && abs(dx) < meleeRange / 2
+        if weaponSprite != nil {
+            playSwingAnimation() // BARU
         }
         
-        // visual swing feedback (opsional, sementara flash aja)
-        showSwingFeedback()
+        run(SKAction.sequence([
+            SKAction.wait(forDuration: attackWindupDuration),
+            SKAction.run { [weak self] in
+                self?.resolveMeleeHit()
+            }
+        ]))
+        
+        run(SKAction.sequence([
+            SKAction.wait(forDuration: attackWindupDuration + attackCooldownDuration),
+            SKAction.run { [weak self] in
+                self?.isAttackOnCooldown = false
+                self?.battleDelegate?.didUpdateAttackCooldown(false)
+            }
+        ]))
+    }
+
+    func resolveMeleeHit() {
+        guard let enemy = enemy else { return }
+        
+        let dx = enemy.position.x - player.position.x
+        let dy = enemy.position.y - player.position.y
+        let effectiveRange = meleeRange + playerHitboxRadius + enemyHitboxRadius
+        
+        var isInRange = false
+        switch facingDirection {
+        case .right:
+            isInRange = dx > 0 && dx < effectiveRange && abs(dy) < effectiveRange / 2
+        case .left:
+            isInRange = dx < 0 && abs(dx) < effectiveRange && abs(dy) < effectiveRange / 2
+        case .up:
+            isInRange = dy > 0 && dy < effectiveRange && abs(dx) < effectiveRange / 2
+        case .down:
+            isInRange = dy < 0 && abs(dy) < effectiveRange && abs(dx) < effectiveRange / 2
+        }
         
         if isInRange {
             enemyHit()
@@ -615,11 +699,11 @@ class BattleScene: SKScene {
     
     func enemyHit() {
         enemyHP -= 1
-            let flash = SKAction.sequence([
-                SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05),
-                SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
-            ])
-            enemy.run(flash)
+        let flash = SKAction.sequence([
+            SKAction.colorize(with: .white, colorBlendFactor: 1.0, duration: 0.05),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.05)
+        ])
+        enemySpriteNode.run(flash)
         
         if enemyHP <= 0 {
             if let enemyDef = currentEnemyDef {
@@ -631,6 +715,7 @@ class BattleScene: SKScene {
     }
     
     func updateEnemyMovement(deltaTime: TimeInterval) {
+        guard isEnemyEntranceComplete else { return } // BARU — tunggu entrance kelar dulu
         guard let enemyDef = currentEnemyDef, let enemy = enemy else { return }
         enemyMovementElapsed += deltaTime
         
@@ -638,13 +723,14 @@ class BattleScene: SKScene {
         if shouldMove != isEnemyMoving {
             isEnemyMoving = shouldMove
             if isEnemyMoving {
-                playEnemyRunAnimation()
+                playEnemyRunAnimation(baseSize: 60)
             } else {
-                playEnemyIdleAnimation()
+                playEnemyIdleAnimation(baseSize: 60)
             }
         }
         
         let margin: CGFloat = 40
+        let previousPosition = enemy.position
         
         switch enemyDef.movementPattern {
         case .stationary:
@@ -680,9 +766,43 @@ class BattleScene: SKScene {
                 enemy.run(SKAction.move(to: CGPoint(x: newX, y: newY), duration: 0.3))
             }
         }
+        
+        // BARU — facing direction berdasarkan arah gerak horizontal
+        let deltaX = enemy.position.x - previousPosition.x
+        if abs(deltaX) > 0.1 { // threshold kecil biar nggak flip-flop di gerakan super minor
+            let movingRight = deltaX > 0
+            if movingRight != enemyFacingRight {
+                enemyFacingRight = movingRight
+                enemy.xScale = movingRight ? 1 : -1
+            }
+        }
     }
     
     // MARK: Animation
+    
+    func loadIconGrid(imageName: String, columns: Int, rows: Int) -> [SKTexture] {
+        let sheetTexture = SKTexture(imageNamed: imageName)
+        var icons: [SKTexture] = []
+        let cellWidth: CGFloat = 1.0 / CGFloat(columns)
+        let cellHeight: CGFloat = 1.0 / CGFloat(rows)
+        
+        for row in 0..<rows {
+            for col in 0..<columns {
+                // y dihitung dari bawah (0.0) ke atas (1.0), sementara grid biasanya dibaca dari atas
+                let rect = CGRect(
+                    x: CGFloat(col) * cellWidth,
+                    y: 1.0 - CGFloat(row + 1) * cellHeight,
+                    width: cellWidth,
+                    height: cellHeight
+                )
+                let texture = SKTexture(rect: rect, in: sheetTexture)
+                texture.filteringMode = .nearest
+                icons.append(texture)
+            }
+        }
+        
+        return icons
+    }
     
     func loadFrames(imageName: String, frameCount: Int) -> [SKTexture] {
         let sheetTexture = SKTexture(imageNamed: imageName)
@@ -700,9 +820,6 @@ class BattleScene: SKScene {
         return frames
     }
     
-    let baseDisplaySize: CGFloat = 48 // ukuran tampil buat Idle (kanvas asli 32x32)
-    let idleNativeSize: CGFloat = 32
-    let walkNativeSize: CGFloat = 64
     
     func playIdleAnimation() {
         playerSpriteNode.size = CGSize(width: baseDisplaySize, height: baseDisplaySize)
@@ -718,21 +835,44 @@ class BattleScene: SKScene {
         let anim = SKAction.animate(with: walkFrames, timePerFrame: 0.12, resize: false, restore: true)
         playerSpriteNode.run(SKAction.repeatForever(anim), withKey: "moveAnim")
     }
-    
-    var enemyIdleFrames: [SKTexture] = []
-    var enemyRunFrames: [SKTexture] = []
-    var isEnemyMoving = false
-    
-    func playEnemyIdleAnimation() {
-        enemy.removeAction(forKey: "enemyAnim")
+        
+    func playEnemyIdleAnimation(baseSize: CGFloat) {
+        enemySpriteNode.size = CGSize(width: baseSize, height: baseSize)
+        enemySpriteNode.removeAction(forKey: "enemyAnim")
         let anim = SKAction.animate(with: enemyIdleFrames, timePerFrame: 0.2, resize: false, restore: true)
-        enemy.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
+        enemySpriteNode.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
     }
 
-    func playEnemyRunAnimation() {
-        enemy.removeAction(forKey: "enemyAnim")
+    func playEnemyRunAnimation(baseSize: CGFloat) {
+        guard let enemyDef = currentEnemyDef else { return }
+        let scaleRatio = enemyDef.runNativeSize / enemyDef.idleNativeSize
+        enemySpriteNode.size = CGSize(width: baseSize * scaleRatio, height: baseSize * scaleRatio)
+        enemySpriteNode.removeAction(forKey: "enemyAnim")
         let anim = SKAction.animate(with: enemyRunFrames, timePerFrame: 0.12, resize: false, restore: true)
-        enemy.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
+        enemySpriteNode.run(SKAction.repeatForever(anim), withKey: "enemyAnim")
+    }
+    
+    // MARK: Weapons
+    func setupWeaponSprite() {
+        guard hasSwordEquipped, let playerContainer = player else { return }
+        
+        let sprite = SKSpriteNode(imageNamed: "iron_sword")
+        sprite.size = CGSize(width: 28, height: 28)
+        sprite.anchorPoint = CGPoint(x: 0.1, y: 0.5)
+        sprite.position = CGPoint(x: 15, y: 10)
+        sprite.zRotation = -0.3
+        sprite.zPosition = 1
+        playerContainer.addChild(sprite)
+        
+        weaponSprite = sprite
+    }
+
+    func playSwingAnimation() {
+        guard let weaponSprite = weaponSprite else { return }
+        let swingBack = SKAction.rotate(toAngle: -0.8, duration: 0.05)
+        let swingForward = SKAction.rotate(toAngle: 1.2, duration: attackWindupDuration)
+        let returnToRest = SKAction.rotate(toAngle: -0.3, duration: 0.2)
+        weaponSprite.run(SKAction.sequence([swingBack, swingForward, returnToRest]))
     }
 }
 

@@ -21,6 +21,7 @@
         @Published var lastDrops: [ResourceType: Int] = [:] // BARU
         @Published var enemySpriteName: String = ""
         @Published var enemyFrameCount: Int = 0
+        @Published var isAttackOnCooldown: Bool = false
         
         var gameState: GameState?
         
@@ -58,6 +59,10 @@
             self.enemySpriteName = spriteName
             self.enemyFrameCount = frameCount
         }
+        
+        func didUpdateAttackCooldown(_ isOnCooldown: Bool) {
+            self.isAttackOnCooldown = isOnCooldown
+        }
     }
 
     struct BattleView: View {
@@ -79,6 +84,10 @@
             scene.maxHP = 3 + gameState.totalMaxHPBonus
             scene.battleNumber = gameState.battleNumber
             self.battleScene = scene
+            
+            if let ironSword = gameState.availableItems.first(where: { $0.name == "Iron Sword" }) {
+                scene.hasSwordEquipped = gameState.isOwned(ironSword)
+            }
         }
         
         var body: some View {
@@ -90,16 +99,58 @@
                         viewModel.gameState = gameState
                     }
                 VStack {
-                    HStack {
+                    HStack(alignment: .top) {
                         Text("HP: \(viewModel.hp)")
                             .font(.custom("PixelifySans-Bold", size: 18))
                             .foregroundColor(.red)
                             .padding()
+
                         Spacer()
-                        Text(viewModel.currentPhase == .dodge ? "DODGE" : "ATTACK")
-                            .font(.custom("PixelifySans-Bold", size: 18))
-                            .foregroundColor(viewModel.currentPhase == .dodge ? .yellow : .cyan)
-                            .padding()
+
+                        VStack(spacing: 6) {
+                            Text(viewModel.currentPhase == .dodge ? "DODGE" : "ATTACK")
+                                .font(.custom("PixelifySans-Bold", size: 18))
+                                .foregroundColor(viewModel.currentPhase == .dodge ? .yellow : .cyan)
+                            
+                            Text(viewModel.enemyName.uppercased())
+                                .font(.custom("PixelifySans-Bold", size: 13))
+                                .foregroundColor(.white)
+
+                            Text("HP: \(viewModel.enemyHP)/\(viewModel.enemyMaxHP)")
+                                .font(.custom("PixelifySans-SemiBold", size: 10))
+                                .foregroundColor(.white)
+
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Rectangle()
+                                        .fill(Color.gray.opacity(0.3))
+
+                                    Rectangle()
+                                        .fill(Color.purple)
+                                        .frame(
+                                            width: geo.size.width *
+                                            CGFloat(viewModel.enemyHP) /
+                                            CGFloat(max(viewModel.enemyMaxHP, 1))
+                                        )
+                                }
+                                .overlay(Rectangle().stroke(Color.white, lineWidth: 2))
+                            }
+                            .frame(height: 10)
+                            .frame(width: 90)
+
+                            if viewModel.currentPhase == .dodge && !viewModel.enemySpriteName.isEmpty {
+                                SpriteView(
+                                    scene: EnemyPreviewScene(
+                                        spriteName: viewModel.enemySpriteName,
+                                        frameCount: viewModel.enemyFrameCount,
+                                        size: CGSize(width: 90, height: 90)
+                                    ),
+                                    options: [.allowsTransparency]
+                                )
+                                .frame(width: 90, height: 90)
+                            }
+                        }
+                        .padding()
                     }
                     
                     Spacer()
@@ -111,34 +162,6 @@
                         Spacer()
                         
                         VStack(spacing: 6) {
-                            if viewModel.currentPhase == .dodge && !viewModel.enemySpriteName.isEmpty {
-                                SpriteView(
-                                    scene: EnemyPreviewScene(spriteName: viewModel.enemySpriteName, frameCount: viewModel.enemyFrameCount, size: CGSize(width: 90, height: 90)),
-                                    options: [.allowsTransparency]
-                                )
-                                .frame(width: 90, height: 90)
-                            }
-                            
-                            Text(viewModel.enemyName.uppercased())
-                                .font(.custom("PixelifySans-Bold", size: 13))
-                                .foregroundColor(.white)
-                            
-                            Text("HP: \(viewModel.enemyHP)/\(viewModel.enemyMaxHP)")
-                                .font(.custom("PixelifySans-SemiBold", size: 10))
-                                .foregroundColor(.white)
-                            
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Rectangle().fill(Color.gray.opacity(0.3))
-                                    Rectangle()
-                                        .fill(Color.purple)
-                                        .frame(width: geo.size.width * CGFloat(viewModel.enemyHP) / CGFloat(max(viewModel.enemyMaxHP, 1)))
-                                }
-                                .overlay(Rectangle().stroke(Color.white, lineWidth: 2))
-                            }
-                            .frame(height: 10)
-                            .frame(width: 90)
-                            
                             if viewModel.currentPhase == .attack {
                                 Button {
                                     battleScene.shouldFireProjectile = true
@@ -149,6 +172,7 @@
                                         .padding()
                                         .background(Circle().fill(Color.cyan))
                                 }
+                                .disabled(viewModel.isAttackOnCooldown)
                             }
                         }
                         .padding(.trailing, 20)

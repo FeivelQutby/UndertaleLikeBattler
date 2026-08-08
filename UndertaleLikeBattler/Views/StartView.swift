@@ -14,7 +14,7 @@ struct StartView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if showHub {
-                HubView()
+                IntroView()
                     .transition(.opacity)
             } else {
                 startContent

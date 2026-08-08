@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CoreGraphics
 
 enum EnemyMovementPattern: CaseIterable {
     case stationary      // diem aja (behavior lama)
@@ -24,8 +25,10 @@ struct Enemy {
     let dropTable: [DropEntry]
     let idleSpriteName: String
     let idleFrameCount: Int
-    let runSpriteName: String // BARU — kosongin "" kalau belum ada asset run
+    let idleNativeSize: CGFloat // BARU
+    let runSpriteName: String
     let runFrameCount: Int
+    let runNativeSize: CGFloat // BARU
     let movementPattern: EnemyMovementPattern
 }
 
@@ -43,8 +46,10 @@ struct EnemyRoster {
             ],
             idleSpriteName: "SkeletonIdle",
             idleFrameCount: 4,
+            idleNativeSize: 32,
             runSpriteName: "SkeletonRun",
             runFrameCount: 6,
+            runNativeSize: 64,
             movementPattern: .pingPong
         ),
         Enemy(
@@ -59,11 +64,13 @@ struct EnemyRoster {
                 DropEntry(resource: .essence, chance: 0.15, minAmount: 1, maxAmount: 1)
             ],
             idleSpriteName: "OrcIdle",
-            idleFrameCount: 4,
-            runSpriteName: "OrcRun",
-            runFrameCount: 6,
-            movementPattern: .circling
-
+                idleFrameCount: 4,
+                idleNativeSize: 32,
+                runSpriteName: "OrcRun",
+                runFrameCount: 6,
+                runNativeSize: 64,
+                movementPattern: .circling
+            
         ),
         Enemy(
             name: "Dark Mage",
@@ -76,10 +83,12 @@ struct EnemyRoster {
                 DropEntry(resource: .crystal, chance: 0.25, minAmount: 1, maxAmount: 1)
             ],
             idleSpriteName: "MageIdle",
-            idleFrameCount: 4,
-            runSpriteName: "MageRun",
-            runFrameCount: 6,
-            movementPattern: .fleeFromPlayer
+                idleFrameCount: 4,
+                idleNativeSize: 32,
+                runSpriteName: "MageRun",
+                runFrameCount: 6,
+                runNativeSize: 64,
+                movementPattern: .fleeFromPlayer
         ),
         Enemy(
             name: "Guardian",
@@ -93,10 +102,12 @@ struct EnemyRoster {
                 DropEntry(resource: .essence, chance: 0.3, minAmount: 1, maxAmount: 3)
             ],
             idleSpriteName: "PlayerIdle",
-            idleFrameCount: 4,
-            runSpriteName: "PlayerRun",
-            runFrameCount: 6,
-            movementPattern: .randomTeleport
+                idleFrameCount: 4,
+                idleNativeSize: 32,
+                runSpriteName: "PlayerRun",
+                runFrameCount: 6,
+                runNativeSize: 64,
+                movementPattern: .randomTeleport
         )
     ]
     

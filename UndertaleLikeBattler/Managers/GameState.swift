@@ -11,7 +11,7 @@ import Combine
 
 class GameState: ObservableObject {
     @Published var resources: [ResourceType: Int] = [
-        .bone: 0, .iron: 0, .essence: 0, .crystal: 0
+        .bone: 10, .iron: 10, .essence: 10, .crystal: 10
     ]
     @Published var ownedItemIDs: Set<UUID> = []
     @Published var battleNumber: Int = 1
